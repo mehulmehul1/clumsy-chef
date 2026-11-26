@@ -141,65 +141,79 @@ class RatPaw {
   private currentCurl = 0;
 
   constructor(public readonly playerId: 1 | 2, colorHex: string) {
-    const pawMat = createToonMaterial(TOON_PALETTE.ratEarPink, { steps: 3 });
+    const pawMat = createToonMaterial('#FFAEA5', { steps: 3 });
     const padMat = createToonMaterial(TOON_PALETTE.ratNose, { steps: 3 });
     const coatMat = createToonMaterial(TOON_PALETTE.toqueWhite, { steps: 3 });
     const cuffBandMat = createToonMaterial(colorHex, { steps: 3 });
 
-    // Wrist cuff
+    // Wrist cuff (soft puffy sleeve cuff)
     const cuffGroup = new THREE.Group();
-    cuffGroup.position.set(0, -0.15, 0.45);
+    cuffGroup.position.set(0, 0.04, 0.32);
     cuffGroup.rotation.x = Math.PI * 0.5;
 
     this.cuffMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.38, 0.42, 0.35, 16),
+      new THREE.CylinderGeometry(0.26, 0.32, 0.24, 16),
       coatMat
     );
     this.cuffMesh.castShadow = true;
     cuffGroup.add(this.cuffMesh);
 
     const cuffBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.425, 0.425, 0.1, 16),
+      new THREE.CylinderGeometry(0.33, 0.33, 0.08, 16),
       cuffBandMat
     );
-    cuffBand.position.y = -0.12;
+    cuffBand.position.y = -0.06;
     cuffGroup.add(cuffBand);
     this.group.add(cuffGroup);
 
-    // Palm base
-    const palmGeo = new THREE.SphereGeometry(0.34, 12, 10);
+    // Chubby soft cartoon palm base
+    const palmGeo = new THREE.SphereGeometry(0.32, 14, 12);
     this.palmMesh = new THREE.Mesh(palmGeo, pawMat);
-    this.palmMesh.scale.set(1.0, 0.55, 1.25);
+    this.palmMesh.scale.set(1.05, 0.52, 1.15);
     this.palmMesh.castShadow = true;
     this.group.add(this.palmMesh);
 
     // Palm main cushion bean
-    const palmBean = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), padMat);
-    palmBean.scale.set(1.1, 0.45, 1.0);
-    palmBean.position.set(0, -0.1, 0.05);
+    const palmBean = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 8), padMat);
+    palmBean.scale.set(1.15, 0.42, 0.95);
+    palmBean.position.set(0, -0.08, 0.04);
     this.group.add(palmBean);
 
-    // Digits: 1 thumb (2 joints) + 3 fingers (3 joints each)
-    const isLeft = playerId === 1;
-    const thumbX = isLeft ? 0.28 : -0.28;
+    // 3 small toe bean pads under knuckle roots
+    for (let i = -1; i <= 1; i++) {
+      const bean = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), padMat);
+      bean.scale.set(1.0, 0.45, 1.0);
+      bean.position.set(i * 0.15, -0.08, -0.22);
+      this.group.add(bean);
+    }
 
-    this.thumb = new PawDigit(true, 0.22, 0.11, pawMat, padMat);
-    this.thumb.group.position.set(thumbX, -0.04, 0.08);
-    this.thumb.group.rotation.y = isLeft ? -Math.PI * 0.35 : Math.PI * 0.35;
-    this.thumb.group.rotation.z = isLeft ? -Math.PI * 0.2 : Math.PI * 0.2;
+    // Digits: 1 thumb (2 joints) + 3 fingers (3 joints each)
+    // CRITICAL: Fingers are pitched forward along -Z so they curl down toward the table/item
+    const isLeft = playerId === 1;
+    const thumbX = isLeft ? 0.26 : -0.26;
+
+    this.thumb = new PawDigit(true, 0.20, 0.095, pawMat, padMat);
+    this.thumb.group.position.set(thumbX, -0.02, 0.04);
+    // Orient thumb inward and forward
+    this.thumb.group.rotation.set(-Math.PI * 0.45, isLeft ? -0.8 : 0.8, isLeft ? -0.3 : 0.3);
     this.group.add(this.thumb.group);
 
-    // Fingers fan across anterior margin of palm
-    this.indexFinger = new PawDigit(false, 0.22, 0.09, pawMat, padMat);
-    this.indexFinger.group.position.set(isLeft ? 0.18 : -0.18, 0.02, -0.32);
+    // Index finger
+    this.indexFinger = new PawDigit(false, 0.22, 0.085, pawMat, padMat);
+    this.indexFinger.group.position.set(isLeft ? 0.18 : -0.18, 0.01, -0.28);
+    this.indexFinger.group.rotation.set(-Math.PI * 0.5, 0, isLeft ? -0.12 : 0.12);
     this.group.add(this.indexFinger.group);
 
-    this.middleFinger = new PawDigit(false, 0.25, 0.095, pawMat, padMat);
-    this.middleFinger.group.position.set(0, 0.03, -0.36);
+    // Middle finger
+    this.middleFinger = new PawDigit(false, 0.24, 0.09, pawMat, padMat);
+    this.middleFinger.group.position.set(0, 0.02, -0.32);
+    this.middleFinger.group.rotation.set(-Math.PI * 0.5, 0, 0);
     this.group.add(this.middleFinger.group);
 
-    this.ringFinger = new PawDigit(false, 0.21, 0.085, pawMat, padMat);
-    this.ringFinger.group.position.set(isLeft ? -0.18 : 0.18, 0.02, -0.32);
+    // Ring finger
+    this.ringFinger = new PawDigit(false, 0.21, 0.082, pawMat, padMat);
+    this.ringFinger.group.position.set(isLeft ? -0.18 : 0.18, 0.01, -0.28);
+    this.ringFinger.group.rotation.set(-Math.PI * 0.5, 0, isLeft ? 0.12 : -0.12);
     this.group.add(this.ringFinger.group);
   }
 
@@ -349,48 +363,55 @@ class RubberhoseArm {
   ): void {
     const targetX = toWorldX(handPayload.x);
     const targetZ = toWorldZ(handPayload.y);
-    const targetY = 0.28 + handPayload.slapFlash * 0.35;
+    // Paw hovers comfortably above counter and dips when gripping; pops up on slap
+    const targetY = (handPayload.grabLerp > 0.4 ? 0.22 : 0.36) + handPayload.slapFlash * 0.55;
 
     const handPos = new THREE.Vector3(targetX, targetY, targetZ);
     this.paw.group.position.copy(handPos);
 
-    // Calculate elbow 3D position with rubberhose curvature
+    // Calculate elbow 3D position with exaggerated cartoon rubberhose curvature
     const dist = this.shoulderPos.distanceTo(handPos);
     const midPoint = new THREE.Vector3().addVectors(this.shoulderPos, handPos).multiplyScalar(0.5);
 
-    // Rubberhose sag / elbow arch
-    const maxReach = 8.8;
+    const maxReach = 9.2;
     const reachFactor = Math.min(1.0, dist / maxReach);
-    const sagHeight = Math.max(0.2, (1.0 - reachFactor) * 1.6);
-    const sideBend = (this.isLeft ? -1.2 : 1.2) * (1.1 - reachFactor * 0.6);
+
+    // Lateral elbow bow: curves dramatically outward to avoid center table clutter
+    const sideBend = (this.isLeft ? -2.6 : 2.6) * (1.15 - reachFactor * 0.55);
+    // Vertical arch: elbow stays lifted in the air (1.35 to 2.85 units) and NEVER intersects the table
+    const archHeight = 1.35 + (1.0 - reachFactor) * 1.5;
 
     const elbowPos = new THREE.Vector3(
       midPoint.x + sideBend,
-      midPoint.y + sagHeight + 0.35,
-      midPoint.z + (this.isLeft ? -0.3 : 0.3)
+      archHeight,
+      midPoint.z + (this.isLeft ? -0.4 : 0.4)
     );
 
-    // Generate smooth 4-point spline for noodle curve
-    const shoulderTangent = new THREE.Vector3()
-      .subVectors(elbowPos, this.shoulderPos)
-      .multiplyScalar(0.35)
-      .add(this.shoulderPos);
-    const handTangent = new THREE.Vector3()
-      .subVectors(elbowPos, handPos)
-      .multiplyScalar(0.35)
-      .add(handPos);
+    // Generate smooth 5-point spline for bouncy noodle curve
+    // Shoulder tangent arches UP and OUT:
+    const shoulderTangent = new THREE.Vector3(
+      this.shoulderPos.x + (this.isLeft ? -0.8 : 0.8),
+      this.shoulderPos.y + 1.25,
+      this.shoulderPos.z - 1.2
+    );
+    // Hand tangent descends onto the counter from ABOVE:
+    const handTangent = new THREE.Vector3(
+      handPos.x + (this.isLeft ? -0.3 : 0.3),
+      handPos.y + 0.95,
+      handPos.z + 0.45
+    );
 
     this.curve.points = [this.shoulderPos, shoulderTangent, elbowPos, handTangent, handPos];
 
     // Refresh tube geometry
-    const newGeo = new THREE.TubeGeometry(this.curve, 16, 0.18, 8, false);
+    const newGeo = new THREE.TubeGeometry(this.curve, 18, 0.17, 8, false);
     this.armMesh.geometry.dispose();
     this.armMesh.geometry = newGeo;
 
-    // Wrist yaw rotation matching hand trajectory
+    // Wrist yaw rotation matching hand trajectory, tilted slightly down towards table
     const dir = new THREE.Vector3().subVectors(handPos, elbowPos).normalize();
     const yaw = Math.atan2(dir.x, dir.z);
-    this.paw.group.rotation.set(0, yaw + Math.PI, 0);
+    this.paw.group.rotation.set(-0.16, yaw + Math.PI, 0);
 
     // Update paw articulated fingers
     this.paw.update(
@@ -451,8 +472,9 @@ export class RatChefRig {
   private animTime = 0;
 
   constructor(scene?: THREE.Scene) {
-    // Counter ledge peek root at [0, -0.2, 5.0]
-    this.headGroup.position.set(0, -0.2, 5.0);
+    // Counter ledge peek root positioned proudly at bottom counter rim
+    this.headGroup.position.set(0, 0.42, 4.05);
+    this.headGroup.rotation.x = 0.12;
     this.group.add(this.headGroup);
 
     // --- 1. HEAD BASE MESH ---

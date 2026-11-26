@@ -3445,6 +3445,7 @@ export class ClumsyChef implements IGame {
         drinkProgress: this.drinkMachine.progress,
         drinkFilling: this.drinkMachine.filling,
         drinkFlavor: this.drinkMachine.flavor,
+        unlockedBins: INGREDIENT_BINS.filter((b) => this.isBinUnlocked(b.kind)).map((b) => b.kind),
       };
 
       const itemPayloads: RenderItemPayload[] = this.items.map((it) => ({
@@ -3543,7 +3544,6 @@ export class ClumsyChef implements IGame {
         extPayload,
         ratPayload
       );
-      this.services.scene3d.render();
 
       this.renderHandGrabHints(ctx);
       if (this.screen === 'playing' || this.screen === 'level_complete') {

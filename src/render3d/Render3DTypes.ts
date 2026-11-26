@@ -171,4 +171,5 @@ export interface KitchenVisualState {
   drinkProgress: number;
   drinkFilling: boolean;
   drinkFlavor: DrinkFlavor;
+  unlockedBins?: string[];
 }

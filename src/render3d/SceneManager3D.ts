@@ -40,6 +40,14 @@ export class SceneManager3D {
   public readonly lilliputThief: LilliputThief;
   public readonly vfx: Vfx3DManager;
 
+  // Unified single-canvas 2D HUD orthographic overlay pass
+  private readonly hudScene: THREE.Scene;
+  private readonly hudCamera: THREE.OrthographicCamera;
+  private readonly hudCanvas: HTMLCanvasElement;
+  private readonly hudCtx: CanvasRenderingContext2D;
+  private readonly hudTexture: THREE.CanvasTexture;
+  private readonly hudQuad: THREE.Mesh;
+
   private isDisposed = false;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -63,11 +71,43 @@ export class SceneManager3D {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#1B100C');
 
-    // Camera setup: 72-degree pitch looking slightly forward across counter
+    // Camera setup: 68-degree pitch giving great 3D depth to food and revealing the rat chef
     const aspect = LOGICAL_WIDTH / LOGICAL_HEIGHT;
     this.camera = new THREE.PerspectiveCamera(30, aspect, 0.2, 80);
-    this.camera.position.set(0, 15.2, 5.8);
-    this.camera.lookAt(0, 0, 0.4);
+    this.camera.position.set(0, 15.2, 5.2);
+    this.camera.lookAt(0, 0, 0.2);
+
+    // Initialize unified single-canvas 2D HUD overlay
+    this.hudCanvas = document.createElement('canvas');
+    this.hudCanvas.width = LOGICAL_WIDTH;
+    this.hudCanvas.height = LOGICAL_HEIGHT;
+    const hudContext = this.hudCanvas.getContext('2d');
+    if (!hudContext) {
+      throw new Error('Failed to create 2D context for HUD canvas overlay');
+    }
+    this.hudCtx = hudContext;
+
+    this.hudTexture = new THREE.CanvasTexture(this.hudCanvas);
+    this.hudTexture.minFilter = THREE.LinearFilter;
+    this.hudTexture.magFilter = THREE.LinearFilter;
+    this.hudTexture.generateMipmaps = false;
+
+    this.hudScene = new THREE.Scene();
+    this.hudCamera = new THREE.OrthographicCamera(0, LOGICAL_WIDTH, 0, LOGICAL_HEIGHT, -10, 10);
+    this.hudCamera.position.z = 5;
+
+    const hudGeo = new THREE.PlaneGeometry(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    const hudMat = new THREE.MeshBasicMaterial({
+      map: this.hudTexture,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.hudQuad = new THREE.Mesh(hudGeo, hudMat);
+    // Position quad centered in orthographic space (960, 540) with Y flipped for standard 2D coords
+    this.hudQuad.position.set(LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT * 0.5, 0);
+    this.hudQuad.scale.y = -1; // Align 2D canvas origin top-left to Three.js orthographic
+    this.hudScene.add(this.hudQuad);
 
     // Key Bistro Sunlight (warm golden-hour overhead key)
     this.sunLight = new THREE.DirectionalLight(new THREE.Color(TOON_PALETTE.sunColor), 1.6);
@@ -202,9 +242,24 @@ export class SceneManager3D {
     this.vfx?.update?.(dt, state);
   }
 
+  /**
+   * Returns clean 2D context for drawing HUD, tickets, timer, career map onto the 3D scene.
+   */
+  public getHudContext(): CanvasRenderingContext2D {
+    this.hudCtx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    return this.hudCtx;
+  }
+
   public render(): void {
     if (this.isDisposed) return;
+    this.hudTexture.needsUpdate = true;
+
+    // Render 3D kitchen scene followed by 2D HUD pass in the same framebuffer
+    this.renderer.autoClear = false;
+    this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
+    this.renderer.clearDepth();
+    this.renderer.render(this.hudScene, this.hudCamera);
   }
 
   public destroy(): void {
@@ -215,6 +270,9 @@ export class SceneManager3D {
     this.lilliputThief?.destroy?.();
     this.vfx?.destroy?.();
 
+    this.hudTexture.dispose();
+    this.hudQuad.geometry.dispose();
+    (this.hudQuad.material as THREE.Material).dispose();
     this.renderer.dispose();
   }
 }

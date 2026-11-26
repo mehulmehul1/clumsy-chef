@@ -50,11 +50,19 @@ export class FoodMeshFactory {
     const bun = new THREE.Group();
     bun.name = 'BunTop';
 
-    // Rounded brioche golden crust dome
-    const domeMat = createToonMaterial(TOON_PALETTE.bunCrust);
-    const domeGeom = new THREE.SphereGeometry(0.52, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5);
-    const dome = new THREE.Mesh(domeGeom, domeMat);
-    dome.scale.set(1.0, 0.65, 1.0);
+    // 1. Vertical brioche golden crust side cylinder
+    const crustMat = createToonMaterial(TOON_PALETTE.bunCrust);
+    const sideMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.54, 0.16, 24), crustMat);
+    sideMesh.position.y = 0.08;
+    sideMesh.castShadow = true;
+    sideMesh.receiveShadow = true;
+    bun.add(sideMesh);
+
+    // 2. Rounded brioche golden crust dome
+    const domeGeom = new THREE.SphereGeometry(0.56, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5);
+    const dome = new THREE.Mesh(domeGeom, crustMat);
+    dome.position.y = 0.16;
+    dome.scale.set(1.0, 0.58, 1.0);
     dome.castShadow = true;
     dome.receiveShadow = true;
     bun.add(dome);
@@ -62,27 +70,27 @@ export class FoodMeshFactory {
 
     // Flat warm bread crumb bottom disc
     const crumbMat = createToonMaterial(TOON_PALETTE.bunBread);
-    const bottomDisc = new THREE.Mesh(new THREE.CircleGeometry(0.51, 24), crumbMat);
+    const bottomDisc = new THREE.Mesh(new THREE.CircleGeometry(0.54, 24), crumbMat);
     bottomDisc.rotation.x = Math.PI / 2;
-    bottomDisc.position.y = 0;
+    bottomDisc.position.y = 0.001;
     bun.add(bottomDisc);
 
-    // Cream sesame seeds scattered across upper dome
+    // Plump toasted sesame seeds scattered across upper dome
     const seedMat = createHighlightMaterial(TOON_PALETTE.bunSesame);
-    const seedGeom = new THREE.SphereGeometry(0.026, 6, 6);
-    seedGeom.scale(1.0, 0.45, 1.7);
+    const seedGeom = new THREE.SphereGeometry(0.042, 6, 6);
+    seedGeom.scale(1.1, 0.45, 1.8);
 
     const seedPositions = [
-      { r: 0.18, th: 0.4, y: 0.28 },
-      { r: 0.22, th: 1.8, y: 0.26 },
-      { r: 0.32, th: 3.1, y: 0.22 },
-      { r: 0.26, th: 4.5, y: 0.24 },
-      { r: 0.36, th: 0.9, y: 0.18 },
-      { r: 0.38, th: 2.4, y: 0.16 },
-      { r: 0.40, th: 3.9, y: 0.15 },
-      { r: 0.41, th: 5.4, y: 0.17 },
-      { r: 0.12, th: 5.8, y: 0.31 },
-      { r: 0.28, th: 6.1, y: 0.21 },
+      { r: 0.18, th: 0.4, y: 0.36 },
+      { r: 0.24, th: 1.8, y: 0.34 },
+      { r: 0.32, th: 3.1, y: 0.28 },
+      { r: 0.26, th: 4.5, y: 0.32 },
+      { r: 0.38, th: 0.9, y: 0.25 },
+      { r: 0.39, th: 2.4, y: 0.24 },
+      { r: 0.42, th: 3.9, y: 0.22 },
+      { r: 0.41, th: 5.4, y: 0.24 },
+      { r: 0.14, th: 5.8, y: 0.38 },
+      { r: 0.30, th: 6.1, y: 0.30 },
     ];
 
     seedPositions.forEach(s => {
@@ -95,10 +103,10 @@ export class FoodMeshFactory {
       bun.add(seed);
     });
 
-    // Kawaii face decal on the front slope of the top bun
-    const face = createFoodFaceDecal('happy', 0.46);
-    face.position.set(0, 0.20, 0.36);
-    face.rotation.x = -0.42;
+    // Kawaii face decal on the front slope, angled directly toward the top-down camera
+    const face = createFoodFaceDecal('happy', 0.52);
+    face.position.set(0, 0.24, 0.38);
+    face.rotation.x = -0.55;
     bun.add(face);
 
     return bun;
@@ -599,33 +607,52 @@ export class FoodMeshFactory {
     const plate = new THREE.Group();
     plate.name = 'PlateWithStack';
 
-    // Glazed white ceramic plate base
+    // 0. Soft warm contact shadow disk on countertop
+    const shadowMat = new THREE.MeshBasicMaterial({
+      color: 0x4a2818,
+      transparent: true,
+      opacity: 0.28,
+    });
+    const shadowMesh = new THREE.Mesh(new THREE.CircleGeometry(0.94, 28), shadowMat);
+    shadowMesh.rotation.x = -Math.PI / 2;
+    shadowMesh.position.y = 0.005;
+    plate.add(shadowMesh);
+
+    // 1. Ceramic foot ring base
+    const footMat = createToonMaterial('#EAE4D8');
+    const footMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.68, 0.04, 28), footMat);
+    footMesh.position.y = 0.02;
+    footMesh.receiveShadow = true;
+    plate.add(footMesh);
+
+    // 2. Glazed white ceramic plate flared rim
     const plateMat = createToonMaterial('#FDFBF7');
-    const rimGeom = new THREE.CylinderGeometry(0.82, 0.74, 0.08, 28);
+    const rimGeom = new THREE.CylinderGeometry(0.96, 0.76, 0.12, 32);
     const rimMesh = new THREE.Mesh(rimGeom, plateMat);
-    rimMesh.position.y = 0.04;
+    rimMesh.position.y = 0.08;
     rimMesh.castShadow = true;
     rimMesh.receiveShadow = true;
     plate.add(rimMesh);
     plate.add(createOutlineMesh(rimMesh, 0.025));
 
-    // Inner well
-    const wellMat = createToonMaterial('#F3EDE2');
-    const wellMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.04, 24), wellMat);
-    wellMesh.position.y = 0.065;
+    // 3. Deep inner well
+    const wellMat = createToonMaterial('#F4ECE1');
+    const wellMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.05, 28), wellMat);
+    wellMesh.position.y = 0.095;
+    wellMesh.receiveShadow = true;
     plate.add(wellMesh);
 
-    // Blue bistro stripe
-    const stripeMat = createToonMaterial('#3B82F6');
-    const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.015, 6, 28), stripeMat);
+    // 4. Parisian blue bistro accent stripe
+    const stripeMat = createToonMaterial('#2563EB');
+    const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.016, 6, 32), stripeMat);
     stripe.rotation.x = Math.PI / 2;
-    stripe.position.y = 0.082;
+    stripe.position.y = 0.141;
     plate.add(stripe);
 
     // Dedicated group for stacked ingredients
     const layersGroup = new THREE.Group();
     layersGroup.name = 'LayersGroup';
-    layersGroup.position.y = 0.08;
+    layersGroup.position.y = 0.105;
     plate.add(layersGroup);
 
     return plate;

@@ -15,6 +15,7 @@ export interface BinMeshEntry {
   group: THREE.Group;
   kind: ChefBinKind;
   lockedGroup: THREE.Group;
+  foodGroup: THREE.Group;
   isLocked: boolean;
   levelBadgeText?: THREE.Mesh;
 }
@@ -280,6 +281,93 @@ export class KitchenSetBuilder {
       trayBox.receiveShadow = true;
       binGroup.add(trayBox);
 
+      // --- Appetizing Stylized 3D Food Items Resting in Bin ---
+      const foodGroup = new THREE.Group();
+      foodGroup.name = `FoodIn_${cfg.kind}`;
+
+      if (cfg.kind === 'bun') {
+        // 2 brioche buns with cute smiling faces & sesame seeds
+        for (let i = -1; i <= 1; i += 2) {
+          const miniBun = new THREE.Group();
+          const dome = new THREE.Mesh(
+            new THREE.SphereGeometry(0.32, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+            createToonMaterial(TOON_PALETTE.bunCrust)
+          );
+          dome.scale.set(1.0, 0.68, 1.0);
+          dome.castShadow = true;
+          miniBun.add(dome);
+          // Sesame seeds
+          const seedMat = createToonMaterial(TOON_PALETTE.bunSesame);
+          for (let s = 0; s < 5; s++) {
+            const seed = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), seedMat);
+            const th = s * 1.25;
+            seed.position.set(Math.cos(th) * 0.18, 0.16, Math.sin(th) * 0.18);
+            miniBun.add(seed);
+          }
+          miniBun.position.set(i * 0.32, bh * 0.5 + 0.02, 0);
+          foodGroup.add(miniBun);
+        }
+      } else if (cfg.kind === 'patty-raw') {
+        // Stacked raw beef patties with rich pink marbled meat color
+        const rawMat = createToonMaterial(TOON_PALETTE.pattyRaw);
+        for (let i = -1; i <= 1; i += 2) {
+          const pMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.14, 18), rawMat);
+          pMesh.position.set(i * 0.32, bh * 0.5 + 0.07, 0);
+          pMesh.castShadow = true;
+          foodGroup.add(pMesh);
+        }
+      } else if (cfg.kind === 'tomato-whole') {
+        // 2 plump glossy red tomatoes with green calyx star stems
+        const tomMat = createToonMaterial(TOON_PALETTE.tomatoSkin);
+        const stemMat = createToonMaterial(TOON_PALETTE.lettuceDark);
+        for (let i = -1; i <= 1; i += 2) {
+          const tGroup = new THREE.Group();
+          const tMesh = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), tomMat);
+          tMesh.scale.set(1.05, 0.88, 1.05);
+          tMesh.castShadow = true;
+          tGroup.add(tMesh);
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.12, 6), stemMat);
+          stem.position.y = 0.25;
+          tGroup.add(stem);
+          tGroup.position.set(i * 0.32, bh * 0.5 + 0.14, 0);
+          foodGroup.add(tGroup);
+        }
+      } else if (cfg.kind === 'cheese') {
+        // Stack of cheddar cheese slices with soft folded corners
+        const cheeseMat = createToonMaterial(TOON_PALETTE.cheeseSlice);
+        for (let i = 0; i < 3; i++) {
+          const cMesh = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.04, 0.62), cheeseMat);
+          cMesh.position.set(0, bh * 0.5 + 0.04 + i * 0.05, 0);
+          cMesh.rotation.y = i * 0.28;
+          cMesh.castShadow = true;
+          foodGroup.add(cMesh);
+        }
+      } else if (cfg.kind === 'lettuce-shredded') {
+        // Ruffled curly green lettuce mound
+        const letMat = createToonMaterial(TOON_PALETTE.lettuceLeaf);
+        const letMatDark = createToonMaterial(TOON_PALETTE.lettuceDark);
+        for (let i = 0; i < 5; i++) {
+          const lMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.20, 1), i % 2 === 0 ? letMat : letMatDark);
+          const ang = i * 1.25;
+          lMesh.position.set(Math.cos(ang) * 0.22, bh * 0.5 + 0.10, Math.sin(ang) * 0.16);
+          lMesh.scale.set(1.15, 0.65, 1.1);
+          lMesh.castShadow = true;
+          foodGroup.add(lMesh);
+        }
+      } else if (cfg.kind === 'fries-raw') {
+        // Bundle of raw potato fry batons
+        const fryMat = createToonMaterial(TOON_PALETTE.fryPotato);
+        for (let i = -3; i <= 3; i++) {
+          const fry = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.065, 0.58), fryMat);
+          fry.position.set(i * 0.09, bh * 0.5 + 0.06 + Math.abs(i) * 0.02, (i % 2) * 0.04);
+          fry.rotation.y = (i % 3) * 0.12;
+          fry.castShadow = true;
+          foodGroup.add(fry);
+        }
+      }
+
+      binGroup.add(foodGroup);
+
       // Front brass nameplate
       const plaqueMat = createToonMaterial('#C69C6D');
       const plaque = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.65, bh * 0.35, 0.03), plaqueMat);
@@ -323,6 +411,7 @@ export class KitchenSetBuilder {
         group: binGroup,
         kind: cfg.kind,
         lockedGroup,
+        foodGroup,
         isLocked: false,
       });
     });
@@ -561,47 +650,86 @@ export class KitchenSetBuilder {
 
     grillGroup.position.set(wx, h * 0.5, wz);
 
-    // Heavy dark cast iron basin frame
+    // Cast-iron beveled outer frame walls (open interior basin)
     const frameMat = createToonMaterial(TOON_PALETTE.castIron);
-    const frameMesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frameMat);
-    frameMesh.castShadow = true;
-    frameMesh.receiveShadow = true;
-    grillGroup.add(frameMesh);
-    grillGroup.add(createOutlineMesh(frameMesh, 0.02));
+    const wallThick = 0.16;
+
+    // Left & Right walls
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallThick, h, d), frameMat);
+    leftWall.position.set(-w * 0.5 + wallThick * 0.5, 0, 0);
+    leftWall.castShadow = true;
+    leftWall.receiveShadow = true;
+    grillGroup.add(leftWall);
+
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(wallThick, h, d), frameMat);
+    rightWall.position.set(w * 0.5 - wallThick * 0.5, 0, 0);
+    rightWall.castShadow = true;
+    rightWall.receiveShadow = true;
+    grillGroup.add(rightWall);
+
+    // Front & Back walls
+    const frontWall = new THREE.Mesh(new THREE.BoxGeometry(w - wallThick * 2, h, wallThick), frameMat);
+    frontWall.position.set(0, 0, d * 0.5 - wallThick * 0.5);
+    frontWall.castShadow = true;
+    frontWall.receiveShadow = true;
+    grillGroup.add(frontWall);
+
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(w - wallThick * 2, h, wallThick), frameMat);
+    backWall.position.set(0, 0, -d * 0.5 + wallThick * 0.5);
+    backWall.castShadow = true;
+    backWall.receiveShadow = true;
+    grillGroup.add(backWall);
+
+    // Recessed dark heat-brick floor
+    const basinFloorMat = createToonMaterial('#1A1310');
+    const basinFloor = new THREE.Mesh(new THREE.BoxGeometry(w - wallThick * 2, 0.04, d - wallThick * 2), basinFloorMat);
+    basinFloor.position.set(0, -h * 0.5 + 0.02, 0);
+    basinFloor.receiveShadow = true;
+    grillGroup.add(basinFloor);
 
     // Raised beveled lip rim
     const lipMat = createToonMaterial(TOON_PALETTE.castIronEdge);
-    const lipMesh = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.08, d + 0.12), lipMat);
-    lipMesh.position.set(0, h * 0.5 + 0.04, 0);
+    const lipMesh = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.06, d + 0.12), lipMat);
+    lipMesh.position.set(0, h * 0.5 + 0.03, 0);
     grillGroup.add(lipMesh);
 
-    // Recessed glowing heating coil bed underneath
+    // Recessed glowing heating coil bed in the open basin (clearly visible under grates!)
     const coilMat = createToonMaterial(TOON_PALETTE.grillGlow, {
       emissive: '#FF3B00',
-      emissiveIntensity: 0.9,
+      emissiveIntensity: 1.15,
     });
     const coilCount = 4;
-    const coilStep = (d - 0.6) / coilCount;
+    const coilStep = (d - 0.7) / coilCount;
     for (let c = 0; c < coilCount; c++) {
-      const cz = -d * 0.5 + 0.35 + c * coilStep;
-      const coil = new THREE.Mesh(new THREE.BoxGeometry(w - 0.6, 0.04, 0.08), coilMat);
-      coil.position.set(0, h * 0.5 - 0.06, cz);
+      const cz = -d * 0.5 + 0.40 + c * coilStep;
+      const coil = new THREE.Mesh(new THREE.BoxGeometry(w - 0.55, 0.05, 0.09), coilMat);
+      coil.position.set(0, -h * 0.5 + 0.06, cz);
       grillGroup.add(coil);
       this.grillCoils.push(coil);
     }
 
-    // 5 raised cast iron grill ridges running horizontally
+    // Heavy cast-iron grill grates running across the top with open gaps
     const ridgeMat = createToonMaterial(TOON_PALETTE.castIronEdge);
-    const ridgeCount = 5;
-    const ridgeStep = (d - 0.5) / (ridgeCount - 1);
+    const ridgeCount = 6;
+    const ridgeStep = (d - 0.4) / (ridgeCount - 1);
 
     for (let i = 0; i < ridgeCount; i++) {
-      const rz = -d * 0.5 + 0.25 + i * ridgeStep;
-      const ridge = new THREE.Mesh(new THREE.BoxGeometry(w - 0.32, 0.12, 0.14), ridgeMat);
+      const rz = -d * 0.5 + 0.20 + i * ridgeStep;
+      const ridge = new THREE.Mesh(new THREE.BoxGeometry(w - 0.28, 0.08, 0.12), ridgeMat);
       ridge.position.set(0, h * 0.5 + 0.04, rz);
       ridge.castShadow = true;
       ridge.receiveShadow = true;
       grillGroup.add(ridge);
+    }
+
+    // 4 Corner brackets for industrial kitchen charm
+    const bracketMat = createToonMaterial(TOON_PALETTE.chromeMetal);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.18), bracketMat);
+        bracket.position.set(sx * (w * 0.5 + 0.02), h * 0.5 + 0.04, sz * (d * 0.5 + 0.02));
+        grillGroup.add(bracket);
+      }
     }
 
     this.group.add(grillGroup);
@@ -1066,6 +1194,15 @@ export class KitchenSetBuilder {
     if (this.fryerOilMesh) {
       const oilScale = 1.0 + Math.sin(performance.now() * 0.006) * 0.015;
       this.fryerOilMesh.scale.set(oilScale, oilScale, 1);
+    }
+
+    // 7. Ingredient Bins Gating & In-Bin Food Visibility
+    if (state.unlockedBins) {
+      this.bins.forEach((binEntry, kind) => {
+        const isUnlocked = state.unlockedBins!.includes(kind);
+        binEntry.lockedGroup.visible = !isUnlocked;
+        binEntry.foodGroup.visible = isUnlocked;
+      });
     }
   }
 
