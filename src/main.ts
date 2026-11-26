@@ -3,19 +3,16 @@ import { AudioEngine } from './core/AudioEngine';
 import { InputManager } from './core/InputManager';
 import { JuiceEngine } from './core/JuiceEngine';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from './core/RenderUtils';
-import { ChaosArena } from './games/ChaosArena';
 import { ClumsyChef } from './games/ClumsyChef';
-import { GAME_CATALOG, type EngineServices, type GameId, type IGame } from './games/IGame';
-import { PanicDrift } from './games/PanicDrift';
-import { ArcadeHub } from './ui/ArcadeHub';
+import { CLUMSY_CHEF_META, type EngineServices } from './games/IGame';
 import { PauseOverlay } from './ui/PauseOverlay';
 import { TutorialOverlay } from './ui/TutorialOverlay';
 
-type AppState = 'HUB' | 'TUTORIAL' | 'GAME' | 'PAUSED';
+type AppState = 'GAME' | 'PAUSED' | 'TUTORIAL';
 
 const MAX_DT = 0.05;
 
-class OnePadPartyApp {
+class ClumsyChefApp {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
 
@@ -24,24 +21,12 @@ class OnePadPartyApp {
   private readonly juice = new JuiceEngine();
   private readonly services: EngineServices;
 
-  private readonly hub: ArcadeHub;
+  private readonly chefGame: ClumsyChef;
   private readonly pauseOverlay: PauseOverlay;
   private readonly tutorialOverlay: TutorialOverlay;
-  private readonly gameFactories: Record<GameId, () => IGame>;
 
-  private state: AppState = 'HUB';
-  private activeGame: IGame | null = null;
-  private activeGameId: GameId | null = null;
-
-  // Tutorial routing: automatically runs once before first launch so both players warm up!
-  private tutorialCompletedOnce = false;
-  private tutorialReturnTarget: 'hub' | 'pause' | 'launch' = 'launch';
-  private pendingTutorialGameId: GameId | null = null;
-
-  // Smooth fade transition between Hub and Games
-  private transitionAlpha = 0;
-  private transitionPhase: 'none' | 'out' | 'in' = 'none';
-  private pendingTransitionAction: (() => void) | null = null;
+  private state: AppState = 'GAME';
+  private tutorialReturnTarget: 'game' | 'pause' = 'game';
 
   private lastTimestamp = 0;
   private rafId = 0;
@@ -60,25 +45,7 @@ class OnePadPartyApp {
       juice: this.juice,
     };
 
-    this.gameFactories = {
-      'panic-drift': () => new PanicDrift(this.services),
-      'chaos-arena': () => new ChaosArena(this.services),
-      'clumsy-chef': () => new ClumsyChef(this.services),
-    };
-
-    this.hub = new ArcadeHub(
-      this.services,
-      (gameId) => {
-        if (!this.tutorialCompletedOnce) {
-          this.openTutorial('launch', gameId);
-        } else {
-          this.startTransition(() => this.enterGame(gameId));
-        }
-      },
-      (gameId) => {
-        this.openTutorial('hub', gameId);
-      }
-    );
+    this.chefGame = new ClumsyChef(this.services);
     this.pauseOverlay = new PauseOverlay(this.services);
     this.tutorialOverlay = new TutorialOverlay(this.services);
 
@@ -94,6 +61,9 @@ class OnePadPartyApp {
     window.addEventListener('resize', this.handleResize);
     this.handleResize();
 
+    this.chefGame.init();
+    this.state = 'GAME';
+
     this.lastTimestamp = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
   }
@@ -102,13 +72,13 @@ class OnePadPartyApp {
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);
     this.input.detach();
-    this.activeGame?.destroy();
-    this.audio.stopChargeHum();
+    this.chefGame.destroy();
+    this.audio.stopAllLoops();
   }
 
-  private openTutorial(target: 'hub' | 'pause' | 'launch', gameId: GameId | null): void {
-    this.tutorialReturnTarget = target;
-    this.pendingTutorialGameId = gameId;
+  private openTutorial(returnTarget: 'game' | 'pause'): void {
+    this.audio.stopAllLoops();
+    this.tutorialReturnTarget = returnTarget;
     this.tutorialOverlay.open();
     this.state = 'TUTORIAL';
   }
@@ -141,28 +111,6 @@ class OnePadPartyApp {
     }
   }
 
-  private startTransition(action: () => void): void {
-    this.transitionPhase = 'out';
-    this.pendingTransitionAction = action;
-  }
-
-  private enterGame(gameId: GameId): void {
-    this.activeGame?.destroy();
-    this.activeGameId = gameId;
-    this.activeGame = this.gameFactories[gameId]();
-    this.activeGame.init();
-    this.state = 'GAME';
-  }
-
-  private returnToHub(): void {
-    this.activeGame?.destroy();
-    this.activeGame = null;
-    this.activeGameId = null;
-    this.juice.reset();
-    this.hub.onEnter();
-    this.state = 'HUB';
-  }
-
   private loop(now: number): void {
     const rawDt = Math.min(MAX_DT, Math.max(0, (now - this.lastTimestamp) / 1000));
     this.lastTimestamp = now;
@@ -181,69 +129,58 @@ class OnePadPartyApp {
       this.audio.toggleMute();
     }
 
-    // Handle smooth screen transition
-    if (this.transitionPhase === 'out') {
-      this.transitionAlpha = Math.min(1, this.transitionAlpha + rawDt * 4.2);
-      if (this.transitionAlpha >= 1) {
-        const action = this.pendingTransitionAction;
-        this.pendingTransitionAction = null;
-        action?.();
-        this.transitionPhase = 'in';
-      }
-    } else if (this.transitionPhase === 'in') {
-      this.transitionAlpha = Math.max(0, this.transitionAlpha - rawDt * 3.6);
-      if (this.transitionAlpha <= 0) {
-        this.transitionPhase = 'none';
-      }
+    // Quick Controls / Calibration shortcut (T key)
+    if (this.input.system.tutorial.justPressed && this.state === 'GAME') {
+      this.openTutorial('game');
+      return;
     }
 
-    if (this.state === 'HUB') {
-      const simDt = this.juice.step(rawDt);
-      if (this.transitionPhase !== 'out') {
-        this.hub.update(simDt > 0 ? simDt : rawDt);
-      }
-    } else if (this.state === 'TUTORIAL') {
+    if (this.state === 'TUTORIAL') {
       this.juice.step(rawDt);
       const result = this.tutorialOverlay.update(rawDt);
       if (result === 'start') {
-        this.tutorialCompletedOnce = true;
-        if (this.tutorialReturnTarget === 'pause') {
-          this.state = 'GAME';
-        } else {
-          const targetId = this.pendingTutorialGameId ?? this.hub.getSelectedGameId();
-          this.startTransition(() => this.enterGame(targetId));
-        }
+        this.state = 'GAME';
       } else if (result === 'close') {
-        if (this.tutorialReturnTarget === 'pause') {
-          this.state = 'PAUSED';
-        } else {
-          this.hub.onEnter();
-          this.state = 'HUB';
-        }
+        this.state = this.tutorialReturnTarget === 'pause' ? 'PAUSED' : 'GAME';
       }
-    } else if (this.state === 'GAME' && this.activeGame) {
-      if (this.input.system.pause.justPressed && this.transitionPhase === 'none') {
-        this.state = 'PAUSED';
-        this.pauseOverlay.open();
-        return;
-      }
+      return;
+    }
 
-      const simDt = this.juice.step(rawDt);
-      if (simDt > 0) {
-        this.activeGame.update(simDt);
-      }
-    } else if (this.state === 'PAUSED' && this.activeGame) {
+    if (this.state === 'PAUSED') {
       const action = this.pauseOverlay.update(rawDt);
       if (action === 'resume') {
         this.state = 'GAME';
       } else if (action === 'tutorial') {
-        this.openTutorial('pause', this.activeGameId);
-      } else if (action === 'restart' && this.activeGameId) {
-        const id = this.activeGameId;
-        this.startTransition(() => this.enterGame(id));
-      } else if (action === 'hub') {
-        this.startTransition(() => this.returnToHub());
+        this.openTutorial('pause');
+      } else if (action === 'restart') {
+        this.audio.stopAllLoops();
+        this.chefGame.restartCurrentLevel();
+        this.state = 'GAME';
+      } else if (action === 'career_map') {
+        this.audio.stopAllLoops();
+        this.chefGame.returnToCareerMap();
+        this.state = 'GAME';
       }
+      return;
+    }
+
+    // Active GAME state
+    if (this.input.system.pause.justPressed) {
+      this.chefGame.onPause();
+      this.pauseOverlay.open();
+      this.state = 'PAUSED';
+      return;
+    }
+
+    // Check if ClumsyChef requested opening the Controls/Calibration overlay (from Career Map button)
+    if (this.chefGame.consumeTutorialRequest()) {
+      this.openTutorial('game');
+      return;
+    }
+
+    const simDt = this.juice.step(rawDt);
+    if (simDt > 0) {
+      this.chefGame.update(simDt);
     }
   }
 
@@ -255,14 +192,9 @@ class OnePadPartyApp {
     ctx.save();
     ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
 
-    // Apply camera trauma / zoom transform to active scene
+    // Apply camera trauma / zoom transform to active kitchen scene
     this.juice.applyCamera(ctx, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
-    if (this.state === 'HUB' || (this.state === 'TUTORIAL' && this.tutorialReturnTarget !== 'pause')) {
-      this.hub.render(ctx);
-    } else if (this.activeGame) {
-      this.activeGame.render(ctx);
-    }
+    this.chefGame.render(ctx);
 
     // World-space juice particles & floating texts
     if (this.state !== 'TUTORIAL') {
@@ -274,26 +206,16 @@ class OnePadPartyApp {
     // Screen-space impact flash
     this.juice.renderScreenFlash(ctx, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-    // Tutorial Overlay
+    // Split-Controller Warm-Up / Calibration Overlay
     if (this.state === 'TUTORIAL') {
-      const meta =
-        GAME_CATALOG.find((g) => g.id === this.pendingTutorialGameId) ??
-        this.activeGame?.meta ??
-        null;
-      this.tutorialOverlay.render(ctx, meta);
+      this.tutorialOverlay.render(ctx, CLUMSY_CHEF_META);
       this.juice.renderParticles(ctx);
       this.juice.renderFloatingTexts(ctx);
     }
 
-    // Pause overlay (unaffected by camera shake)
-    if (this.state === 'PAUSED' && this.activeGame) {
-      this.pauseOverlay.render(ctx, this.activeGame.meta);
-    }
-
-    // Smooth dark curtain transition
-    if (this.transitionAlpha > 0.005) {
-      ctx.fillStyle = `rgba(5, 6, 17, ${this.transitionAlpha})`;
-      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    // Pause Overlay (unaffected by camera shake)
+    if (this.state === 'PAUSED') {
+      this.pauseOverlay.render(ctx, CLUMSY_CHEF_META);
     }
 
     ctx.restore();
@@ -302,6 +224,6 @@ class OnePadPartyApp {
 
 const canvasEl = document.getElementById('arcade-canvas');
 if (canvasEl instanceof HTMLCanvasElement) {
-  const app = new OnePadPartyApp(canvasEl);
+  const app = new ClumsyChefApp(canvasEl);
   app.start();
 }

@@ -235,7 +235,7 @@ export class TutorialOverlay {
       this.p1StickDone && this.p2StickDone && this.p1ActionDone && this.p2ActionDone;
 
     ctx.save();
-    ctx.fillStyle = `rgba(6, 8, 22, ${0.9 * ease})`;
+    ctx.fillStyle = `rgba(20, 11, 8, ${0.92 * ease})`;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
     // Subtle dual ambient glows
@@ -254,15 +254,15 @@ export class TutorialOverlay {
       'rgba(255,255,255,0.2)',
       1.5
     );
-    drawOutlinedText(ctx, 'SKIP  [SPACE]', this.skipBtn.x + this.skipBtn.w * 0.5, this.skipBtn.y + 25, {
+    drawOutlinedText(ctx, 'DONE  [SPACE]', this.skipBtn.x + this.skipBtn.w * 0.5, this.skipBtn.y + 25, {
       font: '700 16px "Outfit", sans-serif',
       fill: '#E2E8F0',
     });
 
     // Title Header
     const subtitle = gameMeta
-      ? `HOW TO PLAY  ·  ${gameMeta.title}`
-      : 'CO-OP WARM-UP  ·  TWO PLAYERS, ONE CONTROLLER';
+      ? `SPLIT-CONTROLLER WARM-UP  ·  ${gameMeta.title}`
+      : 'CO-OP WARM-UP  ·  TWO HANDS, ONE CLUMSY CHEF';
     ctx.fillStyle = PALETTE.gold;
     ctx.font = '800 17px "Outfit", sans-serif';
     ctx.textAlign = 'center';
@@ -277,7 +277,7 @@ export class TutorialOverlay {
     ctx.fillStyle = '#CBD5E1';
     ctx.font = '600 21px "Plus Jakarta Sans", sans-serif';
     ctx.fillText(
-      'Player 1 holds the LEFT side (Cyan) and Player 2 holds the RIGHT side (Coral). Try your controls below!',
+      'Player 1 controls the LEFT HAND (Cyan) and Player 2 controls the RIGHT HAND (Coral). Test your controls below!',
       LOGICAL_WIDTH * 0.5,
       204
     );

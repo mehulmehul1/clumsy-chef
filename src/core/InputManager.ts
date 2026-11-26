@@ -970,12 +970,18 @@ export class InputManager {
     this.pointerDownPrev = this.pointerDownCurrent;
   }
 
-  public rumble(intensity: number, durationMs: number): void {
+  private lastContinuousRumbleMs = 0;
+
+  public rumble(intensity: number, durationMs: number, weakOverride?: number): void {
     try {
       const gp = this.getActiveGamepad();
       if (!gp) return;
       const clampedIntensity = Math.max(0, Math.min(1, intensity));
       const clampedDuration = Math.max(10, Math.min(2000, durationMs));
+      const weakMag =
+        weakOverride !== undefined
+          ? Math.max(0, Math.min(1, weakOverride))
+          : Math.min(1, clampedIntensity * 0.85);
       const actuator = (gp as Gamepad & {
         vibrationActuator?: {
           playEffect?: (
@@ -994,7 +1000,7 @@ export class InputManager {
         const res = actuator.playEffect('dual-rumble', {
           startDelay: 0,
           duration: clampedDuration,
-          weakMagnitude: Math.min(1, clampedIntensity * 0.85),
+          weakMagnitude: weakMag,
           strongMagnitude: clampedIntensity,
         });
         if (res && typeof (res as Promise<string>).catch === 'function') {
@@ -1006,5 +1012,31 @@ export class InputManager {
     } catch {
       // Safe fallback on unsupported browsers
     }
+  }
+
+  /** Tiny crisp tactile tick (15ms, light) on grab, chop, or burger stack */
+  public rumbleTick(): void {
+    this.rumble(0.16, 15, 0.26);
+  }
+
+  /** Double happy haptic pulse on Alley-Oop catch or Order Served */
+  public rumbleDouble(strength = 0.42): void {
+    this.rumble(strength, 55, Math.min(1, strength * 1.1));
+    window.setTimeout(() => {
+      this.rumble(Math.min(1, strength * 1.15), 75, Math.min(1, strength * 1.2));
+    }, 85);
+  }
+
+  /** Sharp punchy thump (120ms, strong) on Hand Slap or Rat Bonk */
+  public rumbleHeavy(strength = 0.88): void {
+    this.rumble(strength, 120, Math.min(1, strength * 0.95));
+  }
+
+  /** Continuous low-intensity rumble while spraying Fire Extinguisher or during Grease Fire */
+  public rumbleContinuous(intensity = 0.24): void {
+    const now = performance.now();
+    if (now - this.lastContinuousRumbleMs < 95) return;
+    this.lastContinuousRumbleMs = now;
+    this.rumble(intensity * 0.72, 115, intensity);
   }
 }

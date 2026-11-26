@@ -848,7 +848,7 @@ export function generateOrderForLevel(
 const CAREER_STORAGE_KEY = 'one_pad_party_clumsy_chef_career_v1';
 
 export interface CareerLevelStat {
-  stars: number; // 0..3
+  stars: number; // 0..4 (4th star = secret CULINARY LEGENDS star!)
   bestScore: number;
   completed: boolean;
 }
@@ -857,6 +857,17 @@ export interface CareerProgress {
   highestUnlockedLevel: number; // 1..30
   cozyAssist: boolean;
   stats: Record<number, CareerLevelStat>;
+  lifetimeDishes: number;
+  lifetimeSlaps: number;
+  lifetimeAlleyOops: number;
+  bestOverallScore: number;
+  bestOverallStars: number;
+}
+
+export interface ShiftTelemetry {
+  dishesServed: number;
+  handSlaps: number;
+  alleyOops: number;
 }
 
 export function createDefaultCareerProgress(): CareerProgress {
@@ -864,6 +875,11 @@ export function createDefaultCareerProgress(): CareerProgress {
     highestUnlockedLevel: 1,
     cozyAssist: false,
     stats: {},
+    lifetimeDishes: 0,
+    lifetimeSlaps: 0,
+    lifetimeAlleyOops: 0,
+    bestOverallScore: 0,
+    bestOverallStars: 0,
   };
 }
 
@@ -882,7 +898,7 @@ export function loadCareerProgress(): CareerProgress {
         const lvl = Number(k);
         if (lvl >= 1 && lvl <= CHEF_LEVELS.length && v && typeof v === 'object') {
           stats[lvl] = {
-            stars: Math.max(0, Math.min(3, Math.floor(Number(v.stars) || 0))),
+            stars: Math.max(0, Math.min(4, Math.floor(Number(v.stars) || 0))),
             bestScore: Math.max(0, Math.floor(Number(v.bestScore) || 0)),
             completed: Boolean(v.completed),
           };
@@ -893,6 +909,11 @@ export function loadCareerProgress(): CareerProgress {
       highestUnlockedLevel: highest,
       cozyAssist: Boolean(parsed.cozyAssist),
       stats,
+      lifetimeDishes: Math.max(0, Math.floor(Number(parsed.lifetimeDishes) || 0)),
+      lifetimeSlaps: Math.max(0, Math.floor(Number(parsed.lifetimeSlaps) || 0)),
+      lifetimeAlleyOops: Math.max(0, Math.floor(Number(parsed.lifetimeAlleyOops) || 0)),
+      bestOverallScore: Math.max(0, Math.floor(Number(parsed.bestOverallScore) || 0)),
+      bestOverallStars: Math.max(0, Math.min(4, Math.floor(Number(parsed.bestOverallStars) || 0))),
     };
   } catch {
     return createDefaultCareerProgress();
@@ -912,12 +933,17 @@ export function recordLevelResult(
   level: number,
   stars: number,
   score: number,
-  passed: boolean
-): CareerProgress {
+  passed: boolean,
+  telemetry?: ShiftTelemetry
+): { progress: CareerProgress; isNewRecord: boolean } {
   const prev = progress.stats[level] ?? { stars: 0, bestScore: 0, completed: false };
+  const cleanScore = Math.max(0, Math.floor(score));
+  const cleanStars = Math.max(0, Math.min(4, Math.floor(stars)));
+  const isNewRecord = cleanScore > 0 && (cleanScore > prev.bestScore || cleanStars > prev.stars);
+
   const nextStat: CareerLevelStat = {
-    stars: Math.max(prev.stars, Math.max(0, Math.min(3, stars))),
-    bestScore: Math.max(prev.bestScore, Math.max(0, Math.floor(score))),
+    stars: Math.max(prev.stars, cleanStars),
+    bestScore: Math.max(prev.bestScore, cleanScore),
     completed: prev.completed || passed,
   };
   const nextUnlocked = passed
@@ -931,15 +957,30 @@ export function recordLevelResult(
       ...progress.stats,
       [level]: nextStat,
     },
+    lifetimeDishes: progress.lifetimeDishes + Math.max(0, telemetry?.dishesServed ?? 0),
+    lifetimeSlaps: progress.lifetimeSlaps + Math.max(0, telemetry?.handSlaps ?? 0),
+    lifetimeAlleyOops: progress.lifetimeAlleyOops + Math.max(0, telemetry?.alleyOops ?? 0),
+    bestOverallScore: Math.max(progress.bestOverallScore, cleanScore),
+    bestOverallStars: Math.max(progress.bestOverallStars, cleanStars),
   };
   saveCareerProgress(updated);
-  return updated;
+  return { progress: updated, isNewRecord };
 }
 
 export function getTotalCareerStars(progress: CareerProgress): number {
   let total = 0;
   for (const lvl of CHEF_LEVELS) {
-    total += progress.stats[lvl.level]?.stars ?? 0;
+    total += Math.min(3, progress.stats[lvl.level]?.stars ?? 0);
+  }
+  return total;
+}
+
+export function getTotalLegendStars(progress: CareerProgress): number {
+  let total = 0;
+  for (const lvl of CHEF_LEVELS) {
+    if ((progress.stats[lvl.level]?.stars ?? 0) >= 4) {
+      total += 1;
+    }
   }
   return total;
 }
@@ -948,7 +989,7 @@ export function getChapterStars(progress: CareerProgress, chapter: number): numb
   let total = 0;
   for (const lvl of CHEF_LEVELS) {
     if (lvl.chapter === chapter) {
-      total += progress.stats[lvl.level]?.stars ?? 0;
+      total += Math.min(3, progress.stats[lvl.level]?.stars ?? 0);
     }
   }
   return total;
