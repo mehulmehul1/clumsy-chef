@@ -5,7 +5,6 @@ import { JuiceEngine } from './core/JuiceEngine';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from './core/RenderUtils';
 import { ClumsyChef } from './games/ClumsyChef';
 import { CLUMSY_CHEF_META, type EngineServices } from './games/IGame';
-import { SceneManager3D } from './render3d/SceneManager3D';
 import { PauseOverlay } from './ui/PauseOverlay';
 import { TutorialOverlay } from './ui/TutorialOverlay';
 
@@ -15,7 +14,7 @@ const MAX_DT = 0.05;
 
 class ClumsyChefApp {
   private readonly canvas: HTMLCanvasElement;
-  private readonly scene3d: SceneManager3D;
+  private readonly ctx: CanvasRenderingContext2D;
 
   private readonly input = new InputManager();
   private readonly audio = new AudioEngine();
@@ -34,13 +33,16 @@ class ClumsyChefApp {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.scene3d = new SceneManager3D(canvas);
+    const context = canvas.getContext('2d', { alpha: false });
+    if (!context) {
+      throw new Error('Unable to initialize 2D canvas context.');
+    }
+    this.ctx = context;
 
     this.services = {
       input: this.input,
       audio: this.audio,
       juice: this.juice,
-      scene3d: this.scene3d,
     };
 
     this.chefGame = new ClumsyChef(this.services);
@@ -72,7 +74,6 @@ class ClumsyChefApp {
     this.input.detach();
     this.chefGame.destroy();
     this.audio.stopAllLoops();
-    this.scene3d?.destroy();
   }
 
   private openTutorial(returnTarget: 'game' | 'pause'): void {
@@ -108,7 +109,6 @@ class ClumsyChefApp {
       this.canvas.width = pixelW;
       this.canvas.height = pixelH;
     }
-    this.scene3d.handleResize(viewportW, viewportH);
   }
 
   private loop(now: number): void {
@@ -185,12 +185,14 @@ class ClumsyChefApp {
   }
 
   private render(): void {
-    // Obtain clean 2D HUD context from the 3D scene manager (1920x1080 logical coordinates)
-    const ctx = this.scene3d.getHudContext();
+    const ctx = this.ctx;
+    const scaleX = this.canvas.width / LOGICAL_WIDTH;
+    const scaleY = this.canvas.height / LOGICAL_HEIGHT;
 
     ctx.save();
-    // 2D HUD operates directly in 1920x1080 logical coordinates
-    // Apply camera trauma / shake transform to active scene
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+
+    // Apply camera trauma / zoom transform to active kitchen scene
     this.juice.applyCamera(ctx, LOGICAL_WIDTH, LOGICAL_HEIGHT);
     this.chefGame.render(ctx);
 
@@ -217,13 +219,10 @@ class ClumsyChefApp {
     }
 
     ctx.restore();
-
-    // Render 3D Scene + HUD Overlay in a single WebGL pass on #game-canvas
-    this.scene3d.render();
   }
 }
 
-const canvasEl = document.getElementById('game-canvas');
+const canvasEl = document.getElementById('arcade-canvas');
 if (canvasEl instanceof HTMLCanvasElement) {
   const app = new ClumsyChefApp(canvasEl);
   app.start();
