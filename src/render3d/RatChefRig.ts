@@ -114,19 +114,20 @@ class PawDigit {
 
   /**
    * Set flex angles across joints in radians.
+   * Negative rotation curls digits downwards into the palm (-Y).
    */
   public setFlex(angle1: number, angle2: number, angle3 = 0, spread = 0): void {
-    this.joint1.rotation.x = angle1;
+    this.joint1.rotation.x = -angle1;
     this.joint1.rotation.z = spread;
-    this.joint2.rotation.x = angle2;
+    this.joint2.rotation.x = -angle2;
     if (this.joint3) {
-      this.joint3.rotation.x = angle3;
+      this.joint3.rotation.x = -angle3;
     }
   }
 }
 
 /**
- * Fully articulated cartoon rat paw with palm pad, opposable thumb, and 3 fingers.
+ * Fully articulated vibrant cartoon chef glove with white cuff, player badge, thumb, and 3 fingers.
  */
 class RatPaw {
   public readonly group = new THREE.Group();
@@ -141,78 +142,68 @@ class RatPaw {
   private currentCurl = 0;
 
   constructor(public readonly playerId: 1 | 2, colorHex: string) {
-    const pawMat = createToonMaterial('#FFAEA5', { steps: 3 });
-    const padMat = createToonMaterial(TOON_PALETTE.ratNose, { steps: 3 });
+    const gloveMat = createToonMaterial(colorHex, { steps: 3 });
+    const padMat = createToonMaterial(colorHex, { steps: 3 });
     const coatMat = createToonMaterial(TOON_PALETTE.toqueWhite, { steps: 3 });
     const cuffBandMat = createToonMaterial(colorHex, { steps: 3 });
 
-    // Wrist cuff (soft puffy sleeve cuff)
+    // Wrist cuff (soft puffy chef coat sleeve cuff)
     const cuffGroup = new THREE.Group();
-    cuffGroup.position.set(0, 0.04, 0.32);
+    cuffGroup.position.set(0, 0.04, 0.26);
     cuffGroup.rotation.x = Math.PI * 0.5;
 
     this.cuffMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.26, 0.32, 0.24, 16),
+      new THREE.CylinderGeometry(0.18, 0.22, 0.18, 16),
       coatMat
     );
     this.cuffMesh.castShadow = true;
     cuffGroup.add(this.cuffMesh);
 
     const cuffBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.33, 0.33, 0.08, 16),
+      new THREE.CylinderGeometry(0.23, 0.23, 0.06, 16),
       cuffBandMat
     );
-    cuffBand.position.y = -0.06;
+    cuffBand.position.y = -0.04;
     cuffGroup.add(cuffBand);
     this.group.add(cuffGroup);
 
-    // Chubby soft cartoon palm base
-    const palmGeo = new THREE.SphereGeometry(0.32, 14, 12);
-    this.palmMesh = new THREE.Mesh(palmGeo, pawMat);
+    // Chubby soft cartoon glove palm base
+    const palmGeo = new THREE.SphereGeometry(0.25, 14, 12);
+    this.palmMesh = new THREE.Mesh(palmGeo, gloveMat);
     this.palmMesh.scale.set(1.05, 0.52, 1.15);
     this.palmMesh.castShadow = true;
     this.group.add(this.palmMesh);
 
-    // Palm main cushion bean
-    const palmBean = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 8), padMat);
-    palmBean.scale.set(1.15, 0.42, 0.95);
-    palmBean.position.set(0, -0.08, 0.04);
-    this.group.add(palmBean);
+    // Cute Player Badge (P1 / P2) on the back of the glove
+    const badgeMat = createToonMaterial('#FFFFFF');
+    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 16), badgeMat);
+    badge.position.set(0, 0.12, 0.02);
+    this.group.add(badge);
 
-    // 3 small toe bean pads under knuckle roots
-    for (let i = -1; i <= 1; i++) {
-      const bean = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), padMat);
-      bean.scale.set(1.0, 0.45, 1.0);
-      bean.position.set(i * 0.15, -0.08, -0.22);
-      this.group.add(bean);
-    }
-
-    // Digits: 1 thumb (2 joints) + 3 fingers (3 joints each)
-    // CRITICAL: Fingers are pitched forward along -Z so they curl down toward the table/item
+    // Digits: 1 thumb (2 joints) + 3 fingers (3 joints each) in vibrant glove color
     const isLeft = playerId === 1;
-    const thumbX = isLeft ? 0.26 : -0.26;
+    const thumbX = isLeft ? 0.20 : -0.20;
 
-    this.thumb = new PawDigit(true, 0.20, 0.095, pawMat, padMat);
-    this.thumb.group.position.set(thumbX, -0.02, 0.04);
-    // Orient thumb inward and forward
+    this.thumb = new PawDigit(true, 0.16, 0.075, gloveMat, padMat);
+    this.thumb.group.position.set(thumbX, -0.02, 0.02);
     this.thumb.group.rotation.set(-Math.PI * 0.45, isLeft ? -0.8 : 0.8, isLeft ? -0.3 : 0.3);
     this.group.add(this.thumb.group);
 
     // Index finger
-    this.indexFinger = new PawDigit(false, 0.22, 0.085, pawMat, padMat);
-    this.indexFinger.group.position.set(isLeft ? 0.18 : -0.18, 0.01, -0.28);
+    this.indexFinger = new PawDigit(false, 0.18, 0.068, gloveMat, padMat);
+    this.indexFinger.group.position.set(isLeft ? 0.14 : -0.14, 0.01, -0.22);
     this.indexFinger.group.rotation.set(-Math.PI * 0.5, 0, isLeft ? -0.12 : 0.12);
     this.group.add(this.indexFinger.group);
 
     // Middle finger
-    this.middleFinger = new PawDigit(false, 0.24, 0.09, pawMat, padMat);
-    this.middleFinger.group.position.set(0, 0.02, -0.32);
+    this.middleFinger = new PawDigit(false, 0.20, 0.072, gloveMat, padMat);
+    this.middleFinger.group.position.set(0, 0.02, -0.25);
     this.middleFinger.group.rotation.set(-Math.PI * 0.5, 0, 0);
     this.group.add(this.middleFinger.group);
 
     // Ring finger
-    this.ringFinger = new PawDigit(false, 0.21, 0.082, pawMat, padMat);
-    this.ringFinger.group.position.set(isLeft ? -0.18 : 0.18, 0.01, -0.28);
+    this.ringFinger = new PawDigit(false, 0.17, 0.065, gloveMat, padMat);
+    this.ringFinger.group.position.set(isLeft ? -0.14 : 0.14, 0.01, -0.22);
     this.ringFinger.group.rotation.set(-Math.PI * 0.5, 0, isLeft ? 0.12 : -0.12);
     this.group.add(this.ringFinger.group);
   }
@@ -285,18 +276,20 @@ class RatPaw {
 }
 
 /**
- * Continuous rubberhose noodle arm with 3D 2-Bone IK curve and puffy chef coat sleeve.
+ * Adorable 3D 2-Bone IK Chef Arm with crisp white jacket sleeves, puffy elbow joint, and articulated paw.
  */
-class RubberhoseArm {
+class ChefTwoBoneArm {
   public readonly group = new THREE.Group();
   public readonly shoulderMesh: THREE.Mesh;
-  public readonly armMesh: THREE.Mesh;
+  public readonly upperArmGroup = new THREE.Group();
+  public readonly upperArmMesh: THREE.Mesh;
+  public readonly elbowJointMesh: THREE.Mesh;
+  public readonly forearmGroup = new THREE.Group();
+  public readonly forearmMesh: THREE.Mesh;
   public readonly paw: RatPaw;
 
   private readonly shoulderPos: THREE.Vector3;
   private readonly isLeft: boolean;
-  private readonly armGeometry: THREE.TubeGeometry;
-  private readonly curve: THREE.CatmullRomCurve3;
 
   constructor(
     public readonly playerId: 1 | 2,
@@ -309,109 +302,130 @@ class RubberhoseArm {
     this.shoulderPos = new THREE.Vector3(shoulderX, shoulderY, shoulderZ);
 
     const coatMat = createToonMaterial(TOON_PALETTE.toqueWhite, { steps: 3 });
-    const armMat = createToonMaterial(colorHex, { steps: 3 });
+    const puffMat = createToonMaterial('#F4ECE1', { steps: 3 });
+    const cuffMat = createToonMaterial(colorHex, { steps: 3 });
 
-    // Puffy chef coat upper sleeve at shoulder root
-    this.shoulderMesh = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 12), coatMat);
+    // 1. Puffy chef coat shoulder sleeve root
+    this.shoulderMesh = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), coatMat);
     this.shoulderMesh.position.copy(this.shoulderPos);
-    this.shoulderMesh.scale.set(1.15, 1.0, 1.25);
     this.shoulderMesh.castShadow = true;
     this.group.add(this.shoulderMesh);
 
-    // Colored cuff rim on shoulder sleeve
-    const cuffRim = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.08, 8, 18), armMat);
-    cuffRim.position.copy(this.shoulderPos);
-    cuffRim.rotation.x = Math.PI * 0.5;
-    this.group.add(cuffRim);
+    // 2. Upper arm sleeve cylinder (unit cylinder along Z, scaled and oriented at runtime)
+    const upperGeom = new THREE.CylinderGeometry(0.14, 0.18, 1.0, 14);
+    upperGeom.translate(0, 0.5, 0); // Base at 0
+    upperGeom.rotateX(Math.PI * 0.5); // Align length with +Z
+    this.upperArmMesh = new THREE.Mesh(upperGeom, coatMat);
+    this.upperArmMesh.castShadow = true;
+    this.upperArmGroup.add(this.upperArmMesh);
+    this.group.add(this.upperArmGroup);
 
-    // Initial 3D rubberhose curve
-    const elbowInit = new THREE.Vector3(
-      shoulderX + (this.isLeft ? -1.8 : 1.8),
-      0.8,
-      shoulderZ - 2.5
-    );
-    const handInit = new THREE.Vector3(
-      shoulderX + (this.isLeft ? -1.0 : 1.0),
-      0.3,
-      shoulderZ - 4.5
-    );
+    // 3. Shaded Elbow Puff Joint sphere
+    this.elbowJointMesh = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), puffMat);
+    this.elbowJointMesh.castShadow = true;
+    this.group.add(this.elbowJointMesh);
 
-    this.curve = new THREE.CatmullRomCurve3([
-      this.shoulderPos.clone(),
-      elbowInit,
-      handInit,
-    ]);
-    this.curve.curveType = 'centripetal';
+    // 4. Forearm sleeve cylinder
+    const foreGeom = new THREE.CylinderGeometry(0.12, 0.15, 1.0, 14);
+    foreGeom.translate(0, 0.5, 0); // Base at 0
+    foreGeom.rotateX(Math.PI * 0.5); // Align length with +Z
+    this.forearmMesh = new THREE.Mesh(foreGeom, coatMat);
+    this.forearmMesh.castShadow = true;
+    this.forearmGroup.add(this.forearmMesh);
+    this.group.add(this.forearmGroup);
 
-    this.armGeometry = new THREE.TubeGeometry(this.curve, 18, 0.19, 10, false);
-    this.armMesh = new THREE.Mesh(this.armGeometry, armMat);
-    this.armMesh.castShadow = true;
-    this.group.add(this.armMesh);
-
-    // Articulated paw
+    // 5. Articulated cartoon paw (Cyan / Coral) with built-in wrist cuff band
     this.paw = new RatPaw(playerId, colorHex);
     this.group.add(this.paw.group);
   }
 
-  /**
-   * 3D 2-Bone IK with rubberhose curve synthesis.
-   */
   public update(
     dt: number,
     handPayload: RenderHandPayload,
-    heldItem: RenderItemPayload | null
+    heldItem: RenderItemPayload | null,
+    partnerHandPayload?: RenderHandPayload
   ): void {
-    const targetX = toWorldX(handPayload.x);
-    const targetZ = toWorldZ(handPayload.y);
-    // Paw hovers comfortably above counter and dips when gripping; pops up on slap
-    const targetY = (handPayload.grabLerp > 0.4 ? 0.22 : 0.36) + handPayload.slapFlash * 0.55;
+    const handWorldX = toWorldX(handPayload.x);
+    const handWorldZ = toWorldZ(handPayload.y);
 
-    const handPos = new THREE.Vector3(targetX, targetY, targetZ);
+    // Dynamic Kitchen Station Surface Height Clearance:
+    // GRILL: x in [510, 990], y in [180, 480] -> surface elevation 0.36
+    // FRYER: x in [240, 530], y in [180, 410] -> surface elevation 0.42
+    // CHOP BOARD: x in [240, 530], y in [390, 635] -> surface elevation 0.20
+    // COUNTERTOP: 0.08
+    let stationSurface = 0.08;
+    const px = handPayload.x;
+    const py = handPayload.y;
+    if (px >= 510 && px <= 990 && py >= 180 && py <= 480) {
+      stationSurface = 0.36;
+    } else if (px >= 240 && px <= 530 && py >= 180 && py <= 410) {
+      stationSurface = 0.42;
+    } else if (px >= 240 && px <= 530 && py >= 390 && py <= 635) {
+      stationSurface = 0.20;
+    }
+
+    // Dynamic hand elevation: hovers comfortably above station deck, lowers when grabbing
+    let handWorldY = stationSurface + (handPayload.grabLerp > 0.4 ? 0.04 : 0.14);
+    if (heldItem) {
+      handWorldY += 0.06; // extra lift clearance when holding food
+    }
+    handWorldY += handPayload.slapFlash * 0.45;
+
+    // Hand-to-Hand 3D Height Layering (prevent clipping when hands cross)
+    if (partnerHandPayload && this.playerId === 2) {
+      const pDist = Math.hypot(handPayload.x - partnerHandPayload.x, handPayload.y - partnerHandPayload.y);
+      if (pDist < 120) {
+        const overlap = Math.max(0, 1 - pDist / 120);
+        handWorldY += overlap * 0.14; // P2 gracefully arches over P1
+      }
+    }
+
+    const handPos = new THREE.Vector3(handWorldX, handWorldY, handWorldZ);
+
+    // Natural 3D 2-Bone IK with Organic Cartoon Outward Bend
+    const shoulderToHand = new THREE.Vector3().subVectors(handPos, this.shoulderPos);
+    const reachDist = shoulderToHand.length();
+    const mid = new THREE.Vector3().addVectors(this.shoulderPos, handPos).multiplyScalar(0.5);
+
+    // Outward elbow curvature: P1 bends outward left (-X), P2 bends outward right (+X)
+    const sideDir = this.isLeft ? -1.0 : 1.0;
+    const reachRatio = Math.min(1.0, reachDist / 5.2);
+    const bendOut = (1.0 - reachRatio * 0.65) * 1.35;
+    const bendUp = (1.0 - reachRatio * 0.5) * 0.42;
+
+    const elX = mid.x + sideDir * bendOut;
+    const elY = Math.max(handPos.y + 0.12, mid.y + bendUp + 0.22);
+    const elZ = mid.z + (this.isLeft ? 0.2 : -0.2) * (1.0 - reachRatio);
+    const elbowPos = new THREE.Vector3(elX, elY, elZ);
+
+    // 1. Orient Upper Arm (Shoulder -> Elbow)
+    const upperVec = new THREE.Vector3().subVectors(elbowPos, this.shoulderPos);
+    const upperDist = upperVec.length();
+    this.upperArmGroup.position.copy(this.shoulderPos);
+    if (upperDist > 0.001) {
+      this.upperArmGroup.lookAt(elbowPos);
+      this.upperArmGroup.scale.set(1, 1, upperDist);
+    }
+
+    // 2. Position Elbow Puff Joint
+    this.elbowJointMesh.position.copy(elbowPos);
+
+    // 3. Orient Forearm (Elbow -> Hand)
+    const foreVec = new THREE.Vector3().subVectors(handPos, elbowPos);
+    const foreDist = foreVec.length();
+    this.forearmGroup.position.copy(elbowPos);
+    if (foreDist > 0.001) {
+      this.forearmGroup.lookAt(handPos);
+      this.forearmGroup.scale.set(1, 1, foreDist);
+    }
+
+    // 4. Position and Rotate Paw
     this.paw.group.position.copy(handPos);
-
-    // Calculate elbow 3D position with exaggerated cartoon rubberhose curvature
-    const dist = this.shoulderPos.distanceTo(handPos);
-    const midPoint = new THREE.Vector3().addVectors(this.shoulderPos, handPos).multiplyScalar(0.5);
-
-    const maxReach = 9.2;
-    const reachFactor = Math.min(1.0, dist / maxReach);
-
-    // Lateral elbow bow: curves dramatically outward to avoid center table clutter
-    const sideBend = (this.isLeft ? -2.6 : 2.6) * (1.15 - reachFactor * 0.55);
-    // Vertical arch: elbow stays lifted in the air (1.35 to 2.85 units) and NEVER intersects the table
-    const archHeight = 1.35 + (1.0 - reachFactor) * 1.5;
-
-    const elbowPos = new THREE.Vector3(
-      midPoint.x + sideBend,
-      archHeight,
-      midPoint.z + (this.isLeft ? -0.4 : 0.4)
-    );
-
-    // Generate smooth 5-point spline for bouncy noodle curve
-    // Shoulder tangent arches UP and OUT:
-    const shoulderTangent = new THREE.Vector3(
-      this.shoulderPos.x + (this.isLeft ? -0.8 : 0.8),
-      this.shoulderPos.y + 1.25,
-      this.shoulderPos.z - 1.2
-    );
-    // Hand tangent descends onto the counter from ABOVE:
-    const handTangent = new THREE.Vector3(
-      handPos.x + (this.isLeft ? -0.3 : 0.3),
-      handPos.y + 0.95,
-      handPos.z + 0.45
-    );
-
-    this.curve.points = [this.shoulderPos, shoulderTangent, elbowPos, handTangent, handPos];
-
-    // Refresh tube geometry
-    const newGeo = new THREE.TubeGeometry(this.curve, 18, 0.17, 8, false);
-    this.armMesh.geometry.dispose();
-    this.armMesh.geometry = newGeo;
-
-    // Wrist yaw rotation matching hand trajectory, tilted slightly down towards table
-    const dir = new THREE.Vector3().subVectors(handPos, elbowPos).normalize();
-    const yaw = Math.atan2(dir.x, dir.z);
-    this.paw.group.rotation.set(-0.16, yaw + Math.PI, 0);
+    if (foreDist > 0.001) {
+      // Look back at elbow so fingers along -Z point forward toward food
+      this.paw.group.lookAt(elbowPos);
+      this.paw.group.rotateX(-0.16); // Gentle downward tilt toward food
+    }
 
     // Update paw articulated fingers
     this.paw.update(
@@ -424,8 +438,10 @@ class RubberhoseArm {
   }
 
   public destroy(): void {
-    this.armGeometry.dispose();
-    this.armMesh.geometry.dispose();
+    this.upperArmMesh.geometry.dispose();
+    this.elbowJointMesh.geometry.dispose();
+    this.forearmMesh.geometry.dispose();
+    this.shoulderMesh.geometry.dispose();
   }
 }
 
@@ -441,6 +457,7 @@ export class RatChefRig {
 
   // Head sub-hierarchy
   public readonly headGroup = new THREE.Group();
+  public readonly torsoGroup = new THREE.Group();
   public readonly headMesh: THREE.Mesh;
   public readonly noseMesh: THREE.Mesh;
   public readonly leftEarGroup = new THREE.Group();
@@ -461,8 +478,8 @@ export class RatChefRig {
   private readonly dizzyOrbitStars: THREE.Group;
 
   // Arms
-  public readonly p1Arm: RubberhoseArm;
-  public readonly p2Arm: RubberhoseArm;
+  public readonly p1Arm: ChefTwoBoneArm;
+  public readonly p2Arm: ChefTwoBoneArm;
 
   // Physics springs & timers
   private readonly toqueSpring = new DampedSpring(75, 8.5);
@@ -720,12 +737,71 @@ export class RatChefRig {
     }
     this.headGroup.add(this.dizzyOrbitStars);
 
-    // --- 5. NOODLE ARMS FOR P1 & P2 ---
-    // Shoulder roots at [-4.9, 0, 5.75] (P1 Cyan) and [4.9, 0, 5.75] (P2 Coral)
-    this.p1Arm = new RubberhoseArm(1, -4.9, 0, 5.75, TOON_PALETTE.p1Cyan);
+    // --- CHEF TORSO & DOUBLE-BREASTED COAT ---
+    this.torsoGroup.position.set(0, -0.05, 4.22);
+    this.group.add(this.torsoGroup);
+
+    const coatMat = createToonMaterial(TOON_PALETTE.toqueWhite, { steps: 3 });
+    const buttonMat = createToonMaterial('#1E293B');
+    const cravatMat = createToonMaterial('#E11D48'); // Classic French red chef cravat
+
+    // 1. Chubby tapered chef coat body
+    const bodyGeom = new THREE.CylinderGeometry(0.85, 1.15, 1.15, 18);
+    const bodyMesh = new THREE.Mesh(bodyGeom, coatMat);
+    bodyMesh.position.y = 0.12;
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    this.torsoGroup.add(bodyMesh);
+
+    // 2. Folded red neckerchief / cravat
+    const cravatGeom = new THREE.CylinderGeometry(0.55, 0.65, 0.18, 16);
+    const cravatMesh = new THREE.Mesh(cravatGeom, cravatMat);
+    cravatMesh.position.y = 0.72;
+    this.torsoGroup.add(cravatMesh);
+
+    // Knot on cravat
+    const knotGeom = new THREE.SphereGeometry(0.12, 10, 10);
+    const knotMesh = new THREE.Mesh(knotGeom, cravatMat);
+    knotMesh.position.set(0, 0.70, -0.58);
+    this.torsoGroup.add(knotMesh);
+
+    // 3. Double-breasted chef coat buttons (4 rows of 2 buttons)
+    for (let r = 0; r < 4; r++) {
+      const by = 0.52 - r * 0.15;
+      [-0.18, 0.18].forEach((bx) => {
+        const btn = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), buttonMat);
+        btn.position.set(bx, by, -0.88);
+        this.torsoGroup.add(btn);
+      });
+    }
+
+    // 4. Shoulder puffs (sleeve crowns) with P1/P2 color bands
+    const leftPuff = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), coatMat);
+    leftPuff.position.set(-0.95, 0.22, 4.20);
+    this.group.add(leftPuff);
+
+    const leftStripeMat = createToonMaterial(TOON_PALETTE.p1Cyan);
+    const leftStripe = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.035, 6, 24), leftStripeMat);
+    leftStripe.rotation.x = Math.PI / 2;
+    leftStripe.position.set(-0.95, 0.22, 4.20);
+    this.group.add(leftStripe);
+
+    const rightPuff = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), coatMat);
+    rightPuff.position.set(0.95, 0.22, 4.20);
+    this.group.add(rightPuff);
+
+    const rightStripeMat = createToonMaterial(TOON_PALETTE.p2Coral);
+    const rightStripe = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.035, 6, 24), rightStripeMat);
+    rightStripe.rotation.x = Math.PI / 2;
+    rightStripe.position.set(0.95, 0.22, 4.20);
+    this.group.add(rightStripe);
+
+    // --- 5. 2-BONE IK ARMS FOR P1 & P2 ---
+    // Shoulder roots anchored directly to the chef coat shoulders!
+    this.p1Arm = new ChefTwoBoneArm(1, -0.95, 0.22, 4.20, TOON_PALETTE.p1Cyan);
     this.group.add(this.p1Arm.group);
 
-    this.p2Arm = new RubberhoseArm(2, 4.9, 0, 5.75, TOON_PALETTE.p2Coral);
+    this.p2Arm = new ChefTwoBoneArm(2, 0.95, 0.22, 4.20, TOON_PALETTE.p2Coral);
     this.group.add(this.p2Arm.group);
 
     if (scene) {
@@ -746,7 +822,8 @@ export class RatChefRig {
 
     // --- 1. HEAD BOBBING & NOSE TWITCH ---
     const bobY = Math.sin(this.animTime * 2.8) * 0.025;
-    this.headGroup.position.y = -0.2 + bobY;
+    this.headGroup.position.y = 0.38 + bobY;
+    this.torsoGroup.position.y = -0.05 + bobY * 0.5;
 
     this.noseTwitchTimer += dt;
     if (this.noseTwitchTimer > 2.2) {
@@ -884,8 +961,8 @@ export class RatChefRig {
     const p1Held = items.find((it) => it.heldBy === 1) || null;
     const p2Held = items.find((it) => it.heldBy === 2) || null;
 
-    this.p1Arm.update(dt, hands[0], p1Held);
-    this.p2Arm.update(dt, hands[1], p2Held);
+    this.p1Arm.update(dt, hands[0], p1Held, hands[1]);
+    this.p2Arm.update(dt, hands[1], p2Held, hands[0]);
   }
 
   public destroy(): void {

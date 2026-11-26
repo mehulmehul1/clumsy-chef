@@ -66,8 +66,6 @@ export class FoodMeshFactory {
     dome.castShadow = true;
     dome.receiveShadow = true;
     bun.add(dome);
-    bun.add(createOutlineMesh(dome, 0.03));
-
     // Flat warm bread crumb bottom disc
     const crumbMat = createToonMaterial(TOON_PALETTE.bunBread);
     const bottomDisc = new THREE.Mesh(new THREE.CircleGeometry(0.54, 24), crumbMat);
@@ -126,8 +124,6 @@ export class FoodMeshFactory {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     bun.add(mesh);
-    bun.add(createOutlineMesh(mesh, 0.03));
-
     // Bread crumb top face
     const crumbMat = createToonMaterial(TOON_PALETTE.bunBread);
     const topDisc = new THREE.Mesh(new THREE.CircleGeometry(0.50, 24), crumbMat);
@@ -168,7 +164,6 @@ export class FoodMeshFactory {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     patty.add(mesh);
-    patty.add(createOutlineMesh(mesh, 0.03));
 
     // Charred grill stripes (faded in when cooked)
     if (cookProgress >= 0.45) {
@@ -210,7 +205,6 @@ export class FoodMeshFactory {
     centerMesh.position.y = 0.02;
     centerMesh.castShadow = true;
     cheese.add(centerMesh);
-    cheese.add(createOutlineMesh(centerMesh, 0.025));
 
     // 4 drooping corners that sag over the round patty sides
     const cornerW = 0.28;
@@ -251,7 +245,6 @@ export class FoodMeshFactory {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     tomato.add(mesh);
-    tomato.add(createOutlineMesh(mesh, 0.03));
 
     // Green star calyx leaves
     const calyxMat = createToonMaterial('#22C55E');
@@ -296,7 +289,6 @@ export class FoodMeshFactory {
     skinMesh.position.y = 0.045;
     skinMesh.castShadow = true;
     slice.add(skinMesh);
-    slice.add(createOutlineMesh(skinMesh, 0.025));
 
     // Inner juicy red flesh
     const fleshMat = createToonMaterial(TOON_PALETTE.tomatoFlesh);
@@ -355,7 +347,6 @@ export class FoodMeshFactory {
     const coreMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.05, 16), leafMat);
     coreMesh.position.y = 0.03;
     lettuce.add(coreMesh);
-    lettuce.add(createOutlineMesh(coreMesh, 0.025));
 
     return lettuce;
   }
@@ -633,7 +624,6 @@ export class FoodMeshFactory {
     rimMesh.castShadow = true;
     rimMesh.receiveShadow = true;
     plate.add(rimMesh);
-    plate.add(createOutlineMesh(rimMesh, 0.025));
 
     // 3. Deep inner well
     const wellMat = createToonMaterial('#F4ECE1');
@@ -712,6 +702,7 @@ export class FoodMeshFactory {
     const kinds: SauceKind[] = ['ketchup', 'mayo', 'mustard'];
     kinds.forEach(k => {
       const b = this.createBottleMesh(k);
+      b.visible = false;
       this.bottleMeshes.set(k, b);
       this.group.add(b);
     });
@@ -764,6 +755,13 @@ export class FoodMeshFactory {
     items.forEach(item => {
       activeItemIds.add(item.id);
       let mesh = this.itemMeshes.get(item.id);
+
+      if (mesh && mesh.userData.kind !== item.kind) {
+        this.group.remove(mesh);
+        this.disposeMeshGroup(mesh);
+        this.itemMeshes.delete(item.id);
+        mesh = undefined;
+      }
 
       if (!mesh) {
         // Instantiate new 3D mesh based on item kind
@@ -822,16 +820,45 @@ export class FoodMeshFactory {
             break;
         }
 
+        mesh.userData.kind = item.kind;
         this.itemMeshes.set(item.id, mesh);
         this.group.add(mesh);
       }
 
       // Sync 3D Transform
-      mesh.position.set(
-        toWorldX(item.x),
-        toWorldY(item.z),
-        toWorldZ(item.y)
-      );
+      if (item.heldBy === 1 || item.heldBy === 2) {
+        // Held item is tucked underneath the palm and curled fingers
+        let stationSurface = 0.08;
+        if (item.x >= 510 && item.x <= 990 && item.y >= 180 && item.y <= 480) {
+          stationSurface = 0.36;
+        } else if (item.x >= 240 && item.x <= 530 && item.y >= 180 && item.y <= 410) {
+          stationSurface = 0.42;
+        } else if (item.x >= 240 && item.x <= 530 && item.y >= 390 && item.y <= 635) {
+          stationSurface = 0.20;
+        }
+        const handY = stationSurface + 0.20;
+        mesh.position.set(
+          toWorldX(item.x),
+          handY - 0.07,
+          toWorldZ(item.y) - 0.08
+        );
+      } else {
+        // Free item on table or in air
+        let baseSurface = 0.08;
+        if (item.x >= 510 && item.x <= 990 && item.y >= 180 && item.y <= 480) {
+          baseSurface = 0.36; // Cast-iron grill grate deck
+        } else if (item.x >= 240 && item.x <= 530 && item.y >= 180 && item.y <= 410) {
+          baseSurface = 0.38; // Deep fryer oil / basket deck
+        } else if (item.x >= 240 && item.x <= 530 && item.y >= 390 && item.y <= 635) {
+          baseSurface = 0.20; // Bamboo chopping board deck
+        }
+        const itemY = baseSurface + Math.max(0, item.z) / 100;
+        mesh.position.set(
+          toWorldX(item.x),
+          itemY,
+          toWorldZ(item.y)
+        );
+      }
       mesh.rotation.y = item.rotation || 0;
 
       this.applySquashAndEmotion(mesh, item);
@@ -872,8 +899,9 @@ export class FoodMeshFactory {
       // Rebuild / sync stacked layers if changed
       const layersGroup = plateMesh.getObjectByName('LayersGroup') as THREE.Group | null;
       if (layersGroup) {
-        const currentCount = layersGroup.children.length;
-        if (currentCount !== p.layers.length) {
+        const sig = p.layers.join('|');
+        if (plateMesh.userData.layerSig !== sig) {
+          plateMesh.userData.layerSig = sig;
           // Clear and rebuild layers
           while (layersGroup.children.length > 0) {
             const child = layersGroup.children[0];
@@ -938,10 +966,15 @@ export class FoodMeshFactory {
     }
 
     // 3. Sync Sauce Bottles
+    this.bottleMeshes.forEach(mesh => {
+      mesh.visible = false;
+    });
+
     if (bottles) {
       bottles.forEach(b => {
         const mesh = this.bottleMeshes.get(b.kind);
         if (mesh) {
+          mesh.visible = true;
           mesh.position.set(toWorldX(b.x), 0.12, toWorldZ(b.y));
 
           // Squirt squeeze deformation
@@ -956,16 +989,20 @@ export class FoodMeshFactory {
     }
 
     // 4. Sync Fire Extinguisher
-    if (extinguisher && this.extinguisherMesh) {
-      this.extinguisherMesh.position.set(
-        toWorldX(extinguisher.x),
-        0.10,
-        toWorldZ(extinguisher.y)
-      );
+    if (this.extinguisherMesh) {
+      const isExtVisible = Boolean(extinguisher && extinguisher.enabled !== false);
+      this.extinguisherMesh.visible = isExtVisible;
+      if (extinguisher && isExtVisible) {
+        this.extinguisherMesh.position.set(
+          toWorldX(extinguisher.x),
+          0.10,
+          toWorldZ(extinguisher.y)
+        );
 
-      const nozzle = this.extinguisherMesh.getObjectByName('ExtinguisherNozzle');
-      if (nozzle) {
-        nozzle.rotation.y = extinguisher.nozzleAngle || 0;
+        const nozzle = this.extinguisherMesh.getObjectByName('ExtinguisherNozzle');
+        if (nozzle) {
+          nozzle.rotation.y = extinguisher.nozzleAngle || 0;
+        }
       }
     }
   }

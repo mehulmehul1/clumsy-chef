@@ -26,6 +26,7 @@ export interface EngineServices {
   audio: AudioEngine;
   juice: JuiceEngine;
   scene3d?: SceneManager3D;
+  renderMode?: '2D' | '3D';
 }
 
 export interface IGame {

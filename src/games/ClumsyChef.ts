@@ -472,7 +472,7 @@ export class ClumsyChef implements IGame {
 
   public init(): void {
     this.career = loadCareerProgress();
-    this.selectedLevel = this.career.highestUnlockedLevel;
+    this.selectedLevel = 1;
     this.currentLevel = getLevelConfig(this.selectedLevel);
     this.selectedChapter = this.currentLevel.chapter;
     this.setupKitchenForLevel(this.currentLevel);
@@ -1331,6 +1331,10 @@ export class ClumsyChef implements IGame {
     if (stickMag > 0.01) {
       hand.targetX += ctrl.moveX * moveSpeed * dt;
       hand.targetY += ctrl.moveY * moveSpeed * dt;
+    } else if (hand.id === 1 && this.services.input.pointer.isInside && this.services.input.pointer.isDown) {
+      // Seamless direct mouse drag follow for Player 1
+      hand.targetX = this.services.input.pointer.x;
+      hand.targetY = this.services.input.pointer.y;
     } else {
       // Instant stop on stick release: pull target directly to current hand pos (zero overshoot!)
       hand.targetX = hand.x;
@@ -1413,7 +1417,7 @@ export class ClumsyChef implements IGame {
 
   private tryGrabAtHand(hand: ChefHand, isFreshPress: boolean): void {
     const { audio, juice, input } = this.services;
-    const grabRadius = 100;
+    const grabRadius = 125;
 
     // 0. ALLEY-OOP MID-AIR CATCH! Generous magnetic catch window for flying items tossed by partner!
     let bestAlleyItem: KitchenItem | null = null;
@@ -1488,7 +1492,7 @@ export class ClumsyChef implements IGame {
     }
 
     let bestBottle: SauceBottle | null = null;
-    let bestBottleDist = 82;
+    let bestBottleDist = 110;
     for (const bottle of this.sauceBottles) {
       if (bottle.ignoreGrabTimer > 0 || bottle.heldBy === hand.id) continue;
       const d = Math.hypot(bottle.x - hand.x, bottle.y - hand.y);
@@ -1545,7 +1549,7 @@ export class ClumsyChef implements IGame {
 
     // 3. Stacked Plate (or any plate)
     let bestPlate: Plate | null = null;
-    let bestPlateDist = grabRadius + 14;
+    let bestPlateDist = grabRadius + 24;
     for (const plate of this.plates) {
       if (plate.delivering || plate.ignoreGrabTimer > 0) continue;
       if (plate.heldBy === hand.id) continue;
@@ -1603,7 +1607,11 @@ export class ClumsyChef implements IGame {
     // 6. Ingredient Dispenser Bins (only unlocked bins dispense!)
     for (const bin of INGREDIENT_BINS) {
       if (!this.isBinUnlocked(bin.kind)) continue;
-      if (pointInRect(hand.x, hand.y, bin.x - 10, bin.y - 8, bin.w + 20, bin.h + 16)) {
+      const binCenterX = bin.x + bin.w * 0.5;
+      const binCenterY = bin.y + bin.h * 0.5;
+      const inBox = pointInRect(hand.x, hand.y, bin.x - 24, bin.y - 20, bin.w + 48, bin.h + 40);
+      const inRadius = Math.hypot(hand.x - binCenterX, hand.y - binCenterY) < grabRadius + 20;
+      if (inBox || inRadius) {
         if (this.items.length < 22) {
           const item: KitchenItem = {
             id: this.nextEntityId++,
@@ -1802,7 +1810,7 @@ export class ClumsyChef implements IGame {
           heldItem.kind === 'lettuce-whole';
         if (isStackable) {
           let snapPlate: Plate | null = null;
-          let bestDist = 112;
+          let bestDist = 135;
           for (const p of this.plates) {
             if (p.delivering || p.layers.length >= 11) continue;
             const d = Math.hypot(heldItem.x - p.x, heldItem.y - p.y);
@@ -1816,7 +1824,15 @@ export class ClumsyChef implements IGame {
             heldItem.y = snapPlate.y;
             heldItem.vx = 0;
             heldItem.vy = 0;
-            heldItem.z = 8;
+            heldItem.z = 4;
+            // Instantly auto-stack into burger layers!
+            if (this.tryStackItemOnPlate(heldItem)) {
+              const itemIdx = this.items.indexOf(heldItem);
+              if (itemIdx >= 0) {
+                this.items.splice(itemIdx, 1);
+              }
+              return;
+            }
           }
         }
 
@@ -2066,7 +2082,7 @@ export class ClumsyChef implements IGame {
     const dx = this.rightHand.x - this.leftHand.x;
     const dy = this.rightHand.y - this.leftHand.y;
     const dist = Math.hypot(dx, dy);
-    if (dist < 68 && dist > 0.01) {
+    if (dist < 94 && dist > 0.01) {
       const rvx = this.rightHand.vx - this.leftHand.vx;
       const rvy = this.rightHand.vy - this.leftHand.vy;
       const relSpeed = Math.hypot(rvx, rvy);
@@ -2074,14 +2090,18 @@ export class ClumsyChef implements IGame {
         // High-speed slam -> full comedic SLAP!
         this.triggerHandSlap(this.leftHand, this.rightHand);
       } else {
-        // Gentle brush -> smooth playful nudge apart (no accidental drops!)
+        // Gentle brush -> smooth playful nudge apart with target displacement!
         const nx = dx / dist;
         const ny = dy / dist;
-        const push = (68 - dist) * Math.min(1, dt * 14) * 0.45;
+        const push = (94 - dist) * 0.55;
         this.leftHand.x -= nx * push;
         this.leftHand.y -= ny * push;
+        this.leftHand.targetX -= nx * push * 0.75;
+        this.leftHand.targetY -= ny * push * 0.75;
         this.rightHand.x += nx * push;
         this.rightHand.y += ny * push;
+        this.rightHand.targetX += nx * push * 0.75;
+        this.rightHand.targetY += ny * push * 0.75;
       }
     }
   }
@@ -2581,7 +2601,7 @@ export class ClumsyChef implements IGame {
     for (const plate of this.plates) {
       if (plate.delivering) continue;
       const dist = Math.hypot(item.x - plate.x, item.y - plate.y);
-      if (dist > 92) continue;
+      if (dist > 130) continue;
 
       // Support rich burgers with multiple patties, veggies & spreads (up to 11 layers!)
       if (plate.layers.length >= 11) continue;
@@ -3420,7 +3440,184 @@ export class ClumsyChef implements IGame {
   // =========================================================================
   // RENDERING — WARM HAND-CRAFTED CARTOON BISTRO
   // =========================================================================
+  private renderIn3D(): void {
+    if (!this.services.scene3d) return;
+
+    if (this.screen === 'career_map') {
+      const hudCtx = this.services.scene3d.getHudContext();
+      this.renderKitchenBackdrop(hudCtx);
+      this.renderWarmSpotlight(hudCtx);
+      this.renderCareerMap(hudCtx);
+      return;
+    }
+
+    const visualState: KitchenVisualState = {
+      fireLevel: this.fireLevel,
+      oilTimer: this.oilTimer,
+      oilPos: this.oilPos,
+      zenTimer: this.zenTimer,
+      feverActive: this.feverActive,
+      highFiveActive: this.highFiveActive,
+      highFivePos: this.highFivePos,
+      chefMood: this.chefMood,
+      chefMoodTimer: this.chefMoodTimer,
+      knifeChopAnim: this.knifeChopAnim,
+      bellBounce: this.bellBounce,
+      beltScroll: this.beltScroll,
+      drinkProgress: this.drinkMachine.progress,
+      drinkFilling: this.drinkMachine.filling,
+      drinkFlavor: this.drinkMachine.flavor,
+    };
+
+    const itemPayloads: RenderItemPayload[] = this.items.map((it) => ({
+      id: it.id,
+      kind: it.kind,
+      x: it.x,
+      y: it.y,
+      z: it.z,
+      vx: it.vx,
+      vy: it.vy,
+      vz: it.vz,
+      rotation: it.rotation,
+      heldBy: it.heldBy,
+      cookProgress: it.cookProgress,
+      burnProgress: it.burnProgress,
+      chopCount: it.chopCount,
+      squish: it.squish,
+      delivering: it.delivering,
+    }));
+
+    const platePayloads: RenderPlatePayload[] = this.plates.map((pl) => ({
+      id: pl.id,
+      slotIndex: pl.slotIndex,
+      x: pl.x,
+      y: pl.y,
+      layers: pl.layers,
+      heldBy: pl.heldBy,
+      bounce: pl.bounce,
+      delivering: pl.delivering,
+    }));
+
+    const leftDist = Math.hypot(this.leftHand.x - this.leftHand.shoulderX, this.leftHand.y - this.leftHand.shoulderY);
+    const leftLen1 = Math.max(260, Math.min(ARM_LEN_1, leftDist * 0.54));
+    const leftLen2 = Math.max(250, Math.min(ARM_LEN_2, leftDist * 0.52));
+    const leftIk = solveTwoBoneIK(
+      this.leftHand.shoulderX,
+      this.leftHand.shoulderY,
+      this.leftHand.x,
+      this.leftHand.y,
+      leftLen1,
+      leftLen2,
+      this.leftHand.bendDir
+    );
+
+    const rightDist = Math.hypot(this.rightHand.x - this.rightHand.shoulderX, this.rightHand.y - this.rightHand.shoulderY);
+    const rightLen1 = Math.max(260, Math.min(ARM_LEN_1, rightDist * 0.54));
+    const rightLen2 = Math.max(250, Math.min(ARM_LEN_2, rightDist * 0.52));
+    const rightIk = solveTwoBoneIK(
+      this.rightHand.shoulderX,
+      this.rightHand.shoulderY,
+      this.rightHand.x,
+      this.rightHand.y,
+      rightLen1,
+      rightLen2,
+      this.rightHand.bendDir
+    );
+
+    const handPayloads: [RenderHandPayload, RenderHandPayload] = [
+      {
+        id: 1,
+        shoulderX: this.leftHand.shoulderX,
+        shoulderY: this.leftHand.shoulderY,
+        targetX: this.leftHand.targetX,
+        targetY: this.leftHand.targetY,
+        x: this.leftHand.x,
+        y: this.leftHand.y,
+        vx: this.leftHand.vx,
+        vy: this.leftHand.vy,
+        grabLerp: this.leftHand.grabLerp,
+        slapFlash: this.leftHand.slapFlash,
+        wobblePhase: this.leftHand.wobblePhase,
+        color: this.leftHand.color,
+        elbowX: leftIk.elbowX,
+        elbowY: leftIk.elbowY,
+        elbowAngle: leftIk.elbowAngle,
+      },
+      {
+        id: 2,
+        shoulderX: this.rightHand.shoulderX,
+        shoulderY: this.rightHand.shoulderY,
+        targetX: this.rightHand.targetX,
+        targetY: this.rightHand.targetY,
+        x: this.rightHand.x,
+        y: this.rightHand.y,
+        vx: this.rightHand.vx,
+        vy: this.rightHand.vy,
+        grabLerp: this.rightHand.grabLerp,
+        slapFlash: this.rightHand.slapFlash,
+        wobblePhase: this.rightHand.wobblePhase,
+        color: this.rightHand.color,
+        elbowX: rightIk.elbowX,
+        elbowY: rightIk.elbowY,
+        elbowAngle: rightIk.elbowAngle,
+      },
+    ];
+
+    const bottlePayloads: RenderSauceBottlePayload[] = this.sauceBottles.map((b) => ({
+      kind: b.kind,
+      x: b.x,
+      y: b.y,
+      heldBy: b.heldBy,
+      squirtAnim: b.squirtAnim,
+    }));
+
+    const extPayload: RenderExtinguisherPayload = {
+      x: this.extinguisher.x,
+      y: this.extinguisher.y,
+      heldBy: this.extinguisher.heldBy,
+      nozzleAngle: this.extinguisher.nozzleAngle,
+    };
+
+    const ratPayload: RenderRatPayload = {
+      active: this.rat.active,
+      x: this.rat.x,
+      y: this.rat.y,
+      angle: this.rat.angle,
+      scurryPhase: this.rat.scurryPhase,
+      slapped: this.rat.slapped,
+    };
+
+    this.services.scene3d.updateScene(
+      1 / 60,
+      visualState,
+      itemPayloads,
+      platePayloads,
+      handPayloads,
+      bottlePayloads,
+      extPayload,
+      ratPayload
+    );
+
+    const hudCtx = this.services.scene3d.getHudContext();
+
+    this.renderHandGrabHints(hudCtx);
+    if (this.screen === 'playing' || this.screen === 'level_complete') {
+      this.renderTopRailAndTickets(hudCtx);
+    }
+
+    if (this.screen === 'level_intro') {
+      this.renderLevelIntro(hudCtx);
+    } else if (this.screen === 'level_complete') {
+      this.renderLevelComplete(hudCtx);
+    }
+  }
+
   public render(ctx: CanvasRenderingContext2D): void {
+    if (this.services.renderMode === '3D' && this.services.scene3d) {
+      this.renderIn3D();
+      return;
+    }
+
     if (this.screen === 'career_map') {
       this.renderKitchenBackdrop(ctx);
       this.renderWarmSpotlight(ctx);

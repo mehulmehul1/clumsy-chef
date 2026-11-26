@@ -872,7 +872,7 @@ export interface ShiftTelemetry {
 
 export function createDefaultCareerProgress(): CareerProgress {
   return {
-    highestUnlockedLevel: 1,
+    highestUnlockedLevel: CHEF_LEVELS.length, // Dev unlocked: all 30 levels unlocked
     cozyAssist: false,
     stats: {},
     lifetimeDishes: 0,
@@ -888,10 +888,8 @@ export function loadCareerProgress(): CareerProgress {
     const raw = window.localStorage.getItem(CAREER_STORAGE_KEY);
     if (!raw) return createDefaultCareerProgress();
     const parsed = JSON.parse(raw) as Partial<CareerProgress>;
-    const highest =
-      typeof parsed.highestUnlockedLevel === 'number' && Number.isFinite(parsed.highestUnlockedLevel)
-        ? Math.max(1, Math.min(CHEF_LEVELS.length, Math.floor(parsed.highestUnlockedLevel)))
-        : 1;
+    // All 30 levels unlocked for developer testing and free selection
+    const highest = CHEF_LEVELS.length;
     const stats: Record<number, CareerLevelStat> = {};
     if (parsed.stats && typeof parsed.stats === 'object') {
       for (const [k, v] of Object.entries(parsed.stats)) {

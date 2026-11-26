@@ -21,6 +21,7 @@ export interface SystemInput {
   tutorial: ButtonState;
   space: ButtonState;
   enter: ButtonState;
+  toggle3D: ButtonState;
   navLeft: boolean;
   navRight: boolean;
   navUp: boolean;
@@ -176,6 +177,7 @@ export class InputManager {
     tutorial: createButtonState(),
     space: createButtonState(),
     enter: createButtonState(),
+    toggle3D: createButtonState(),
     navLeft: false,
     navRight: false,
     navUp: false,
@@ -327,6 +329,18 @@ export class InputManager {
       this.canvas.removeEventListener('pointerleave', this.handlePointerLeave);
     }
     window.removeEventListener('pointerup', this.handlePointerUp);
+  }
+
+  public setCanvas(canvas: HTMLCanvasElement): void {
+    if (this.canvas) {
+      this.canvas.removeEventListener('pointermove', this.handlePointerMove);
+      this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
+      this.canvas.removeEventListener('pointerleave', this.handlePointerLeave);
+    }
+    this.canvas = canvas;
+    this.canvas.addEventListener('pointermove', this.handlePointerMove);
+    this.canvas.addEventListener('pointerdown', this.handlePointerDown);
+    this.canvas.addEventListener('pointerleave', this.handlePointerLeave);
   }
 
   private updatePointerPosition(e: PointerEvent): void {
@@ -826,13 +840,23 @@ export class InputManager {
     const gpL2 = isLegacyXboxBtnLayout
       ? { pressed: xboxAxisTriggers.lt > TRIGGER_THRESHOLD, value: xboxAxisTriggers.lt }
       : this.readGamepadButton(gp, 6);
-    const kbL2 = this.keysDown.has('ShiftLeft') || this.keysDown.has('KeyE');
+    const kbL2 =
+      this.keysDown.has('ShiftLeft') ||
+      this.keysDown.has('KeyE') ||
+      this.keysDown.has('Space') ||
+      this.keysDown.has('KeyF') ||
+      this.keysDown.has('KeyC') ||
+      (this.pointer.isInside && this.pointer.isDown);
     const p1PrimaryValue = Math.max(gpL2.value, xboxAxisTriggers.lt, kbL2 ? 1 : 0);
     this.p1.primaryValue = p1PrimaryValue;
     updateButton(this.p1.primary, p1PrimaryValue > TRIGGER_THRESHOLD);
 
     const gpL1 = this.readGamepadButton(gp, 4);
-    const kbL1 = this.keysDown.has('KeyQ');
+    const kbL1 =
+      this.keysDown.has('KeyQ') ||
+      this.keysDown.has('KeyR') ||
+      this.keysDown.has('KeyX') ||
+      this.keysDown.has('KeyV');
     updateButton(this.p1.secondary, gpL1.pressed || kbL1);
 
     const dpadAxisY =
@@ -852,13 +876,24 @@ export class InputManager {
     const gpR2 = isLegacyXboxBtnLayout
       ? { pressed: xboxAxisTriggers.rt > TRIGGER_THRESHOLD, value: xboxAxisTriggers.rt }
       : this.readGamepadButton(gp, 7);
-    const kbR2 = this.keysDown.has('Enter') || this.keysDown.has('Slash');
+    const kbR2 =
+      this.keysDown.has('Enter') ||
+      this.keysDown.has('Slash') ||
+      this.keysDown.has('ShiftRight') ||
+      this.keysDown.has('KeyL') ||
+      this.keysDown.has('Numpad0') ||
+      this.keysDown.has('NumpadEnter');
     const p2PrimaryValue = Math.max(gpR2.value, xboxAxisTriggers.rt, kbR2 ? 1 : 0);
     this.p2.primaryValue = p2PrimaryValue;
     updateButton(this.p2.primary, p2PrimaryValue > TRIGGER_THRESHOLD);
 
     const gpR1 = this.readGamepadButton(gp, 5);
-    const kbR1 = this.keysDown.has('Period') || this.keysDown.has('KeyO');
+    const kbR1 =
+      this.keysDown.has('Period') ||
+      this.keysDown.has('KeyO') ||
+      this.keysDown.has('KeyK') ||
+      this.keysDown.has('Quote') ||
+      this.keysDown.has('NumpadDecimal');
     updateButton(this.p2.secondary, gpR1.pressed || kbR1);
 
     const gpP2Taunt = this.readGamepadButton(gp, 0);
@@ -874,6 +909,7 @@ export class InputManager {
     updateButton(this.system.tutorial, this.keysDown.has('KeyT'));
     updateButton(this.system.space, this.keysDown.has('Space'));
     updateButton(this.system.enter, this.keysDown.has('Enter'));
+    updateButton(this.system.toggle3D, this.keysDown.has('F2'));
 
     // Unlock audio if any gamepad button was pressed
     if (

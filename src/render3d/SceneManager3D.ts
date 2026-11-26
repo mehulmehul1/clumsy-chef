@@ -24,7 +24,7 @@ export class SceneManager3D {
   public readonly canvas: HTMLCanvasElement;
   public readonly renderer: THREE.WebGLRenderer;
   public readonly scene: THREE.Scene;
-  public readonly camera: THREE.PerspectiveCamera;
+  public readonly camera: THREE.OrthographicCamera;
 
   // Lighting rig
   private readonly sunLight: THREE.DirectionalLight;
@@ -44,7 +44,7 @@ export class SceneManager3D {
   private readonly hudScene: THREE.Scene;
   private readonly hudCamera: THREE.OrthographicCamera;
   private readonly hudCanvas: HTMLCanvasElement;
-  private readonly hudCtx: CanvasRenderingContext2D;
+  public readonly hudCtx: CanvasRenderingContext2D;
   private readonly hudTexture: THREE.CanvasTexture;
   private readonly hudQuad: THREE.Mesh;
 
@@ -71,10 +71,14 @@ export class SceneManager3D {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#1B100C');
 
-    // Camera setup: 68-degree pitch giving great 3D depth to food and revealing the rat chef
+    // 1:1 Axonometric Orthographic Camera: zero screen cutoff, crystal-sharp 1920x1080 kitchen framing
     const aspect = LOGICAL_WIDTH / LOGICAL_HEIGHT;
-    this.camera = new THREE.PerspectiveCamera(30, aspect, 0.2, 80);
-    this.camera.position.set(0, 15.2, 5.2);
+    const frustumWidth = 20.4;
+    const frustumHeight = frustumWidth / aspect;
+    const halfW = frustumWidth * 0.5;
+    const halfH = frustumHeight * 0.5;
+    this.camera = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 100);
+    this.camera.position.set(0, 14.0, 7.6);
     this.camera.lookAt(0, 0, 0.2);
 
     // Initialize unified single-canvas 2D HUD overlay
@@ -93,20 +97,21 @@ export class SceneManager3D {
     this.hudTexture.generateMipmaps = false;
 
     this.hudScene = new THREE.Scene();
-    this.hudCamera = new THREE.OrthographicCamera(0, LOGICAL_WIDTH, 0, LOGICAL_HEIGHT, -10, 10);
+    // Top = LOGICAL_HEIGHT (1080), Bottom = 0 correctly maps top vertices (Y=1080, V=1) to top of screen (NDC +1)
+    this.hudCamera = new THREE.OrthographicCamera(0, LOGICAL_WIDTH, LOGICAL_HEIGHT, 0, -10, 10);
     this.hudCamera.position.z = 5;
 
     const hudGeo = new THREE.PlaneGeometry(LOGICAL_WIDTH, LOGICAL_HEIGHT);
     const hudMat = new THREE.MeshBasicMaterial({
       map: this.hudTexture,
       transparent: true,
+      side: THREE.DoubleSide,
       depthTest: false,
       depthWrite: false,
     });
     this.hudQuad = new THREE.Mesh(hudGeo, hudMat);
-    // Position quad centered in orthographic space (960, 540) with Y flipped for standard 2D coords
     this.hudQuad.position.set(LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT * 0.5, 0);
-    this.hudQuad.scale.y = -1; // Align 2D canvas origin top-left to Three.js orthographic
+    this.hudQuad.scale.set(1, 1, 1); // Right-side up!
     this.hudScene.add(this.hudQuad);
 
     // Key Bistro Sunlight (warm golden-hour overhead key)
@@ -186,7 +191,12 @@ export class SceneManager3D {
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
     this.renderer.setSize(Math.round(cssW * dpr), Math.round(cssH * dpr), false);
-    this.camera.aspect = targetAspect;
+    const frustumWidth = 20.4;
+    const frustumHeight = frustumWidth / targetAspect;
+    this.camera.left = -frustumWidth * 0.5;
+    this.camera.right = frustumWidth * 0.5;
+    this.camera.top = frustumHeight * 0.5;
+    this.camera.bottom = -frustumHeight * 0.5;
     this.camera.updateProjectionMatrix();
   }
 

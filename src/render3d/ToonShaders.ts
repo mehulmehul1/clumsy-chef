@@ -203,7 +203,7 @@ export function createOutlineMesh(
     vertexShader,
     fragmentShader,
     side: THREE.BackSide,
-    depthWrite: true,
+    depthWrite: false,
     depthTest: true
   });
 

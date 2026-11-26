@@ -129,6 +129,9 @@ export interface RenderHandPayload {
   slapFlash: number;
   wobblePhase: number;
   color: string;
+  elbowX?: number;
+  elbowY?: number;
+  elbowAngle?: number;
 }
 
 export interface RenderSauceBottlePayload {
@@ -144,6 +147,7 @@ export interface RenderExtinguisherPayload {
   y: number;
   heldBy: 0 | 1 | 2;
   nozzleAngle: number;
+  enabled?: boolean;
 }
 
 export interface RenderRatPayload {

@@ -5,6 +5,7 @@ import { JuiceEngine } from './core/JuiceEngine';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from './core/RenderUtils';
 import { ClumsyChef } from './games/ClumsyChef';
 import { CLUMSY_CHEF_META, type EngineServices } from './games/IGame';
+import { SceneManager3D } from './render3d/SceneManager3D';
 import { PauseOverlay } from './ui/PauseOverlay';
 import { TutorialOverlay } from './ui/TutorialOverlay';
 
@@ -13,8 +14,11 @@ type AppState = 'GAME' | 'PAUSED' | 'TUTORIAL';
 const MAX_DT = 0.05;
 
 class ClumsyChefApp {
-  private readonly canvas: HTMLCanvasElement;
+  private readonly canvas2D: HTMLCanvasElement;
+  private readonly canvas3D: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
+  private readonly scene3d: SceneManager3D;
+  private readonly modeBtn: HTMLButtonElement | null;
 
   private readonly input = new InputManager();
   private readonly audio = new AudioEngine();
@@ -27,34 +31,74 @@ class ClumsyChefApp {
 
   private state: AppState = 'GAME';
   private tutorialReturnTarget: 'game' | 'pause' = 'game';
+  private renderMode: '2D' | '3D' = '2D';
 
   private lastTimestamp = 0;
   private rafId = 0;
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.canvas = canvas;
-    const context = canvas.getContext('2d', { alpha: false });
+  constructor(canvas2D: HTMLCanvasElement, canvas3D: HTMLCanvasElement) {
+    this.canvas2D = canvas2D;
+    this.canvas3D = canvas3D;
+
+    const context = canvas2D.getContext('2d', { alpha: false });
     if (!context) {
       throw new Error('Unable to initialize 2D canvas context.');
     }
     this.ctx = context;
 
+    this.scene3d = new SceneManager3D(canvas3D);
+
     this.services = {
       input: this.input,
       audio: this.audio,
       juice: this.juice,
+      scene3d: this.scene3d,
+      renderMode: this.renderMode,
     };
 
     this.chefGame = new ClumsyChef(this.services);
     this.pauseOverlay = new PauseOverlay(this.services);
     this.tutorialOverlay = new TutorialOverlay(this.services);
 
+    this.modeBtn = document.getElementById('render-mode-btn') as HTMLButtonElement | null;
+    if (this.modeBtn) {
+      this.modeBtn.addEventListener('click', () => {
+        this.toggleRenderMode();
+      });
+    }
+
     this.handleResize = this.handleResize.bind(this);
     this.loop = this.loop.bind(this);
   }
 
+  public toggleRenderMode(): void {
+    this.renderMode = this.renderMode === '2D' ? '3D' : '2D';
+    this.services.renderMode = this.renderMode;
+
+    if (this.renderMode === '3D') {
+      this.canvas2D.style.display = 'none';
+      this.canvas3D.style.display = 'block';
+      this.input.setCanvas(this.canvas3D);
+      this.scene3d.handleResize(window.innerWidth, window.innerHeight);
+      if (this.modeBtn) {
+        this.modeBtn.innerHTML = '<span>✨ MODE: 3D (F2)</span>';
+        this.modeBtn.className =
+          'absolute top-4 left-4 z-50 px-4 py-2 rounded-xl border border-amber-400/50 bg-amber-600/90 hover:bg-amber-500 text-white text-xs font-mono font-bold tracking-wider backdrop-blur transition-all flex items-center gap-2 shadow-xl hover:scale-105 cursor-pointer select-none';
+      }
+    } else {
+      this.canvas3D.style.display = 'none';
+      this.canvas2D.style.display = 'block';
+      this.input.setCanvas(this.canvas2D);
+      if (this.modeBtn) {
+        this.modeBtn.innerHTML = '<span>🎮 MODE: 2D (F2)</span>';
+        this.modeBtn.className =
+          'absolute top-4 left-4 z-50 px-4 py-2 rounded-xl border border-emerald-400/40 bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-mono font-bold tracking-wider backdrop-blur transition-all flex items-center gap-2 shadow-xl hover:scale-105 cursor-pointer select-none';
+      }
+    }
+  }
+
   public start(): void {
-    this.input.attach(this.canvas, LOGICAL_WIDTH, LOGICAL_HEIGHT, () => {
+    this.input.attach(this.canvas2D, LOGICAL_WIDTH, LOGICAL_HEIGHT, () => {
       this.audio.unlock();
     });
 
@@ -73,6 +117,7 @@ class ClumsyChefApp {
     window.removeEventListener('resize', this.handleResize);
     this.input.detach();
     this.chefGame.destroy();
+    this.scene3d.destroy();
     this.audio.stopAllLoops();
   }
 
@@ -100,15 +145,20 @@ class ClumsyChefApp {
       cssH = Math.round(viewportW / targetAspect);
     }
 
-    this.canvas.style.width = `${cssW}px`;
-    this.canvas.style.height = `${cssH}px`;
-
+    // Resize 2D Canvas
+    this.canvas2D.style.width = `${cssW}px`;
+    this.canvas2D.style.height = `${cssH}px`;
     const pixelW = Math.max(1, Math.round(cssW * dpr));
     const pixelH = Math.max(1, Math.round(cssH * dpr));
-    if (this.canvas.width !== pixelW || this.canvas.height !== pixelH) {
-      this.canvas.width = pixelW;
-      this.canvas.height = pixelH;
+    if (this.canvas2D.width !== pixelW || this.canvas2D.height !== pixelH) {
+      this.canvas2D.width = pixelW;
+      this.canvas2D.height = pixelH;
     }
+
+    // Resize 3D Canvas
+    this.canvas3D.style.width = `${cssW}px`;
+    this.canvas3D.style.height = `${cssH}px`;
+    this.scene3d.handleResize(viewportW, viewportH);
   }
 
   private loop(now: number): void {
@@ -123,6 +173,11 @@ class ClumsyChefApp {
 
   private update(rawDt: number): void {
     this.input.update(rawDt);
+
+    // F2 key toggles 2D <-> 3D mode instantly!
+    if (this.input.system.toggle3D.justPressed) {
+      this.toggleRenderMode();
+    }
 
     // Global Mute shortcut (M key)
     if (this.input.system.mute.justPressed) {
@@ -185,9 +240,35 @@ class ClumsyChefApp {
   }
 
   private render(): void {
+    if (this.renderMode === '3D') {
+      // 3D Rendering Pass with HUD overlay
+      this.chefGame.render(this.ctx);
+
+      const hudCtx = this.scene3d.hudCtx;
+      if (this.state !== 'TUTORIAL') {
+        this.juice.renderParticles(hudCtx);
+        this.juice.renderFloatingTexts(hudCtx);
+      }
+      this.juice.renderScreenFlash(hudCtx, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+      if (this.state === 'TUTORIAL') {
+        this.tutorialOverlay.render(hudCtx, CLUMSY_CHEF_META);
+        this.juice.renderParticles(hudCtx);
+        this.juice.renderFloatingTexts(hudCtx);
+      }
+
+      if (this.state === 'PAUSED') {
+        this.pauseOverlay.render(hudCtx, CLUMSY_CHEF_META);
+      }
+
+      this.scene3d.render();
+      return;
+    }
+
+    // Native 2D Rendering Pass
     const ctx = this.ctx;
-    const scaleX = this.canvas.width / LOGICAL_WIDTH;
-    const scaleY = this.canvas.height / LOGICAL_HEIGHT;
+    const scaleX = this.canvas2D.width / LOGICAL_WIDTH;
+    const scaleY = this.canvas2D.height / LOGICAL_HEIGHT;
 
     ctx.save();
     ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
@@ -222,8 +303,9 @@ class ClumsyChefApp {
   }
 }
 
-const canvasEl = document.getElementById('arcade-canvas');
-if (canvasEl instanceof HTMLCanvasElement) {
-  const app = new ClumsyChefApp(canvasEl);
+const canvas2D = document.getElementById('arcade-canvas');
+const canvas3D = document.getElementById('webgl-canvas');
+if (canvas2D instanceof HTMLCanvasElement && canvas3D instanceof HTMLCanvasElement) {
+  const app = new ClumsyChefApp(canvas2D, canvas3D);
   app.start();
 }
