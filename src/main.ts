@@ -5,6 +5,7 @@ import { JuiceEngine } from './core/JuiceEngine';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from './core/RenderUtils';
 import { ClumsyChef } from './games/ClumsyChef';
 import { CLUMSY_CHEF_META, type EngineServices } from './games/IGame';
+import { SceneManager3D } from './render3d/SceneManager3D';
 import { PauseOverlay } from './ui/PauseOverlay';
 import { TutorialOverlay } from './ui/TutorialOverlay';
 
@@ -15,6 +16,8 @@ const MAX_DT = 0.05;
 class ClumsyChefApp {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
+  private readonly threeCanvas: HTMLCanvasElement | null;
+  private readonly scene3d: SceneManager3D | null = null;
 
   private readonly input = new InputManager();
   private readonly audio = new AudioEngine();
@@ -31,18 +34,28 @@ class ClumsyChefApp {
   private lastTimestamp = 0;
   private rafId = 0;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, threeCanvas: HTMLCanvasElement | null) {
     this.canvas = canvas;
-    const context = canvas.getContext('2d', { alpha: false });
+    this.threeCanvas = threeCanvas;
+    const context = canvas.getContext('2d', { alpha: true });
     if (!context) {
       throw new Error('Unable to initialize 2D canvas context.');
     }
     this.ctx = context;
 
+    if (threeCanvas) {
+      try {
+        this.scene3d = new SceneManager3D(threeCanvas);
+      } catch (err) {
+        console.warn('WebGL / 3D SceneManager initialization failed, falling back to 2D:', err);
+      }
+    }
+
     this.services = {
       input: this.input,
       audio: this.audio,
       juice: this.juice,
+      scene3d: this.scene3d ?? undefined,
     };
 
     this.chefGame = new ClumsyChef(this.services);
@@ -74,6 +87,7 @@ class ClumsyChefApp {
     this.input.detach();
     this.chefGame.destroy();
     this.audio.stopAllLoops();
+    this.scene3d?.destroy();
   }
 
   private openTutorial(returnTarget: 'game' | 'pause'): void {
@@ -102,6 +116,10 @@ class ClumsyChefApp {
 
     this.canvas.style.width = `${cssW}px`;
     this.canvas.style.height = `${cssH}px`;
+    if (this.threeCanvas) {
+      this.threeCanvas.style.width = `${cssW}px`;
+      this.threeCanvas.style.height = `${cssH}px`;
+    }
 
     const pixelW = Math.max(1, Math.round(cssW * dpr));
     const pixelH = Math.max(1, Math.round(cssH * dpr));
@@ -109,6 +127,7 @@ class ClumsyChefApp {
       this.canvas.width = pixelW;
       this.canvas.height = pixelH;
     }
+    this.scene3d?.handleResize(viewportW, viewportH);
   }
 
   private loop(now: number): void {
@@ -186,6 +205,8 @@ class ClumsyChefApp {
 
   private render(): void {
     const ctx = this.ctx;
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
     const scaleX = this.canvas.width / LOGICAL_WIDTH;
     const scaleY = this.canvas.height / LOGICAL_HEIGHT;
 
@@ -223,7 +244,9 @@ class ClumsyChefApp {
 }
 
 const canvasEl = document.getElementById('arcade-canvas');
+const threeCanvasEl = document.getElementById('three-canvas');
 if (canvasEl instanceof HTMLCanvasElement) {
-  const app = new ClumsyChefApp(canvasEl);
+  const threeEl = threeCanvasEl instanceof HTMLCanvasElement ? threeCanvasEl : null;
+  const app = new ClumsyChefApp(canvasEl, threeEl);
   app.start();
 }

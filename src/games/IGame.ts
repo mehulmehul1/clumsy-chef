@@ -19,10 +19,13 @@ export interface GameMetadata {
   secondaryColor: string;
 }
 
+import type { SceneManager3D } from '../render3d/SceneManager3D';
+
 export interface EngineServices {
   input: InputManager;
   audio: AudioEngine;
   juice: JuiceEngine;
+  scene3d?: SceneManager3D;
 }
 
 export interface IGame {
