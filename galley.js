@@ -180,7 +180,7 @@ function model(g,id){
    box('#c69c6d',0,.132,d*.5+.014,1.12,.081,.033)
   })
   station(0,()=>{
-   slab(iron,0,.2,0,2.5,.4,1.94,.23,.035)
+   slab(iron,0,.2,0,2.5,.4,1.94,.23,.035,.153)
    slab(steel,0,.25,0,2.48,.34,1.92,.22,.03,.16,.38)
    slab(slate,0,.445,0,2.54,.065,1.98,.24,.015,.18,.23)
    slab('#f3f7ff',0,.479,0,2.45,.014,1.89,.21,.004,.057,.26)
@@ -381,8 +381,8 @@ export function sync(game,dt){
   put(4,4,-5.68,.41,-2.4);put(8,8,-2.03,0,-2.08);put(20,20,6.42,.236,-2.48);put(21,21,-5.68,.369,-2.4)
  }
  const k=game.knifeChopAnim||0, tilt=sin(k*PI*4)*.35,b=game.bellBounce||0
- parts[1].rotation=[.44-.3*k,-.15,tilt]
- parts[1].at.y=.416+Math.abs(tilt)*.57
+ parts[1].rotation=[-.57+.36*k,-.15,tilt]
+ parts[1].at.y=.377+.039*k+Math.abs(tilt)*.57
  parts[2].size=[1+.1*b,1-.15*b,1+.1*b];parts[3].at.y=.617-.14*b
  parts[4].at.y=.41+.012*sin(elapsed*14)
  const front=['home','career_map','online_lobby','qr_controller'].includes(game.screen)
