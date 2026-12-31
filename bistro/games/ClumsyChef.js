@@ -6565,7 +6565,7 @@ class ClumsyChef {
     const label=(t,x,y,n,f=ink,w=1500,align='center',outline=0)=>{
       c.font=`900 ${n}px system-ui, sans-serif`;c.textAlign=align;c.fillStyle=f;
       if(outline){c.strokeStyle=ink;c.lineWidth=outline;c.strokeText(t,x,y,w)}
-      c.fillText(t,x,y,w);
+      c.strokeStyle=f;c.lineWidth=n*.048;c.strokeText(t,x,y,w);c.fillText(t,x,y,w);
     };
     const finish=(f,n)=>{if(f){c.fillStyle=f;c.fill()}if(n){c.strokeStyle=ink;c.lineWidth=n;c.stroke()}};
     const oval=(x,y,w,h,f,n=0)=>{c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);finish(f,n)};
@@ -6583,7 +6583,7 @@ class ClumsyChef {
     };
     const ease=1-(1-this.overlayAnim)**3;
     c.globalAlpha=ease;
-    const bg=c.createRadialGradient(960,460,100,960,460,1120);bg.addColorStop(0,'#ae2139ee');bg.addColorStop(1,'#260f22ee');c.fillStyle=bg;c.fillRect(0,0,1920,1080);
+    const bg=c.createRadialGradient(960,460,100,960,460,1120);bg.addColorStop(0,'#931e39f6');bg.addColorStop(1,'#260f22f5');c.fillStyle=bg;c.fillRect(0,0,1920,1080);
     for(let side of [-1,1]) for(let i=0;i<14;i++){
       c.save();c.translate(960+side*(660+(i*89%248)),100+i*69);c.rotate(i*.75*side);
       const color=[sun,mint,'#ff6376',vanilla][i%4];if(i%3)spark(0,0,10+i%4*5,color);else box(-7,-14,14,28,4,color);c.restore();
@@ -6670,7 +6670,7 @@ class ClumsyChef {
     }
     label(!career?'RUN TOTAL':this.isNewRecord?'NEW RECORD!':'TOTAL TIPS',1205,253,26,cherry);
     label('$'+(career?this.score:this.runScoreCumulative),1205,314,76,'#007663',390);
-    const sub=!career?`${Math.max(0,this.runShift-1)} shifts cleared   •   Last shift: $${this.score}`:this.newlyUnlockedLevel?`Unlocked level ${this.newlyUnlockedLevel}: ${getLevelConfig(this.newlyUnlockedLevel).title}`:!win?(level.kind==='goal'?`Serve ${level.goalCount} dishes to clear this shift`:`First star at $${level.starThresholds[0]}`):stars<3?`Next star at $${level.starThresholds[stars]}   •   Best $${this.career.stats[level.level]?.bestScore??this.score}`:stars===3?`Secret fourth star at $${Math.round(level.starThresholds[2]*1.4)}`:'Bistro perfection!';
+    const sub=!career?`${Math.max(0,this.runShift-1)} shifts cleared   •   Last shift: $${this.score}`:this.newlyUnlockedLevel?`Unlocked level ${this.newlyUnlockedLevel}: ${getLevelConfig(this.newlyUnlockedLevel).title}`:!win?(level.kind==='goal'?`Finish ${level.orderGoal} orders to clear this shift`:`First star at $${level.starThresholds[0]}`):stars<3?`Next star at $${level.starThresholds[stars]}   •   Best $${this.career.stats[level.level]?.bestScore??this.score}`:stars===3?`Secret star: $${Math.round(level.starThresholds[2]*1.4)}${level.kind==="goal"?" with no wrong orders":""}`:'Bistro perfection!';
     label(sub,960,389,27,cherry,930);
     const rows=[['Dishes served',this.dishesServed],['Alley-oop catches',this.alleyOops],['Best fever combo',this.highestFever+'×'],['Team passes',this.teamworkPasses],['Hand slaps',this.handSlaps],['Fires put out',this.firesExtinguished],['Rats bonked',this.ratsSlapped],['Floor drops',this.floorDrops]];
     for(let i=0;i<8;i++){
