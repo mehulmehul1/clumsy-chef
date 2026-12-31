@@ -42,11 +42,11 @@ function chef(g,left,right){
  for(const item of g.items){const n=item.vx**2+item.vy**2;if(n>speed){speed=n;tx=X(item.x);tz=Z(item.y)}}
  lookX=mix(lookX,tx,dt*8);lookZ=mix(lookZ,tz,dt*8)
  turn=mix(turn,clamp((chefX-lookX)*.08,-.32,.32),7*dt)
- const aimX=clamp((lookX-chefX)*.016,-.052,.052),aimY=clamp((lookZ-2)*-.01,-.039,.039)
+ const aimX=clamp((chefX-lookX)*.016,-.052,.052),aimY=clamp((lookZ-2)*-.01,-.039,.039)
  const coatYaw=clamp((left.y-right.y)*.0008,-.32,.32)
  part('coat',1,1,chefX,.033+bob*.5,4.67-lean*.2,0,coatYaw)
  // Pitch the face towards the high camera; the toque still perches behind the ears.
- const head=part('face',2,1,chefX,.812+bob,4.208-lean*.27,1.18+.024*sin(clock*3.2),turn,dizzy?.13*sin(clock*8):0)
+ const head=part('face',2,1,chefX,1.152+bob,4.632-lean*.24,1.804+.024*sin(clock*3.2),PI+turn,dizzy?.13*sin(clock*8):0)
  part('nose',4,head,0,.157+spring('twitch',.014*sin(clock*15),260,15),-1.006)
  part('mouth',sweat||dizzy?9:8,head,0,-.083,-.972)
  blink-=dt
@@ -88,7 +88,7 @@ function arm(g,l,r,i,props){
  const start=[chefX+.826*s,.358,4.4-clamp((4.32-z)*.15,0,.94)]
  const reach=min(1,hypot(start[0]-x,start[2]-z)/4.8),ex=(x+start[0])*.5+s*(1-.45*reach)*1.18,ez=(start[2]+z)*.5-s*.14*(1-reach)
  const yaw=clamp(atan2(ex-x,max(.85,ez-z))*.76,-.83,.83)
- const handSize=1.34, offset=plate?1.087:tall?.67:kind?.762:.417
+ const handSize=1.34, offset=plate?1.087:tall?.78:kind?.83:.57
  const px=x+sin(yaw)*offset,pz=z+cos(yaw)*offset
  let floor=y0,target=surface+.027, arch=0
  // Cylinder clearance at both hand sockets and along the swept forearm.
@@ -96,14 +96,14 @@ function arm(g,l,r,i,props){
   const dist=hypot(ox-x,oz-z),delta=min(dist,hypot(ox-px,oz-pz))
   const u=clamp((rad+.29-delta)/.32,0,1)
   floor=max(floor,mix(y0,top+.32,u*u*(3-2*u)))
-  if(dist<rad+.24)target=max(target,top+.035)
+  if(dist<rad+.24)target=max(target,top+.069)
   const t=clamp(((ox-ex)*(px-ex)+(oz-ez)*(pz-ez))/max(.001,(px-ex)**2+(pz-ez)**2),0,1)
   const near=hypot(ex+(px-ex)*t-ox,ez+(pz-ez)*t-oz)
   arch=max(arch,(top+.18)*clamp((rad+.19-near)*5,0,1))
  }
  // Let a hand pass in front of the chef at the near lip.
  const across=clamp((1.86-hypot(px-chefX,pz-4.18))/.64,0,1)
- floor=max(floor,across*2.16)
+ floor=max(floor,across*2.49)
  const crossing=i?max(0,1-hypot(l.x-r.x,l.y-r.y)/120)*.42:0
  const py=max(floor-.1,spring(key+'lift',floor,372,30))+crossing+.45*hit+(cheer?.25:0)
  const roll=spring(key+'roll',-s*(tall?.82:cheer?1.21:.057),200,19)+sin(l.wobblePhase*(l.dizzyTimer?1.8:1))*(l.dizzyTimer?.234:kind?0:.04)
@@ -158,7 +158,7 @@ export function sync(game,seconds){
  frame++;dt=clamp(seconds||0,0,.05);clock+=dt*(game.currentLevel?.kind==='rush'&&game.timeRemaining<=30?1.18:1)
  chef(game,l,r)
  const props=[[7.78,2.5,.64,.94],[7.78,-.72,.5,.64]]
- if(game.currentLevel?.drinkMachineUnlocked)for(let i=-1;i<=1;i++)props.push([5.28+i*.78,-.82,.72,1.38])
+ for(let i=-1;i<=1;i++)props.push([5.28+i*.82,-.81,.83,1.88])
  function add(t,rad,height){if(t&&!t.heldBy&&!t.delivering)props.push([X(t.x),Z(t.y),rad,deck(t.x,t.y)+height])}
  for(const p of game.plates)add(p,.82,.094+getPlateStackHeight(p.layers))
  for(const p of game.items)add(p,.46,getItemHeight(p.kind)+min(.85,max(0,p.z)*.018))

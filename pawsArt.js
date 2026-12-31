@@ -173,7 +173,7 @@ function bandit(g,p,dye,orb,band,hoop,glint){
   dye('#c26813').box([-.222,-.049,-.055],[-.16,.049,.055],.009);break
  case 47:
   g.rotate(-pi/2,0,0);dye('#ff2e5b',.6,.3);spikes(g,10,.78,.255)
-  g.translate(0,0,-.028);dye('#ffea23',.5,.56);spikes(g,10,.65,.22);break
+  g.translate(0,0,.028);dye('#ffea23',.5,.56);spikes(g,10,.65,.22);break
  case 48:
   dye(white,.46,.52).torus([0,0,0],[0,1,0],.5,.025,32);break
  case 49:
