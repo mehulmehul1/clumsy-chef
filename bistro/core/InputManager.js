@@ -546,6 +546,7 @@ class InputManager {
     };
   }
   getButtonLabels() {
+    if(!this.status.connected) return {p1Primary:"E",p1Secondary:"Q",p1Taunt:"1",p2Primary:"Enter",p2Secondary:"K",p2Taunt:"0",bothPrimary:"E + Enter"};
     if (this.status.brand === "playstation") {
       return {
         p1Primary: "L2",
@@ -840,12 +841,10 @@ class InputManager {
     if (pointer.touch) haptic(intensity > 0.7 ? "heavy" : "light");
   }
   rumbleTick() {
-    this.triggerMobileVibrate(12);
     this.rumble(0.16, 15, 0.26);
   }
   /** Double happy haptic pulse on Alley-Oop catch or Order Served */
   rumbleDouble(strength = 0.42) {
-    this.triggerMobileVibrate([25, 35, 25]);
     this.rumble(strength, 55, Math.min(1, strength * 1.1));
     setTimeout(() => {
       this.rumble(Math.min(1, strength * 1.15), 75, Math.min(1, strength * 1.2));
@@ -853,7 +852,6 @@ class InputManager {
   }
   /** Sharp punchy thump (120ms, strong) on Hand Slap or Rat Bonk */
   rumbleHeavy(strength = 0.88) {
-    this.triggerMobileVibrate(90);
     this.rumble(strength, 120, Math.min(1, strength * 0.95));
   }
   /** Continuous low-intensity rumble while spraying Fire Extinguisher or during Grease Fire */

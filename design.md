@@ -1,0 +1,6 @@
+# Two Hands, One Clumsy Chef
+2026-12-31 — @meh1 brought their existing bistro, commit b74d307, to Spawn. Preserve its levels, score curve, timings, home and career screens, touch modes, hats, live split controller, keyboard, music and sound. The existing project defines its world and characters.
+
+Two players share a chef; one player can steer both hands. Open Career, choose a plate, Clock In and start. Hold to grab; release over the grill or plate. The first patty sizzles for 4.4 seconds; use the second paw to stack a bun while it cooks. Cap with a bun, ring the bell or drag to the conveyor. First shift: 4 orders, no clock. Goals give way to timed rushes and quotas; missed orders, grease fires and thieves threaten the run. Finish shifts for a receipt and stars. Six chapters of five; the provided build starts with all 30 selectable. Endless and Daily use escalating rent and upgrades. Progress here starts fresh, saved per player.
+
+2026-12-31 — Spawn friends join through Invite instead of a separate signaling service and room codes. Guests can take either paw; the host runs physics and keeps career credit. No external account or cross-site save import. The original project’s browser asset inspector is a development utility rather than a shift.
