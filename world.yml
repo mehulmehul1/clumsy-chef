@@ -1,1 +1,1 @@
-tools: [lib/sky, lib/light, service]
+tools: [lib/sky, lib/light, arrival, service]

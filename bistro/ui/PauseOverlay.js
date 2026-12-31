@@ -114,7 +114,7 @@ class PauseOverlay {
     const ease = 1 - Math.pow(1 - this.openAnim, 3);
     const { audio, input } = this.services;
     const lbl = input.getButtonLabels();
-    const renderMode = this.services.renderMode ?? "2D";
+    const renderMode = this.services.renderMode ?? "3D";
     const is3D = renderMode === "3D";
     ctx.save();
     ctx.fillStyle = `rgba(12, 7, 5, ${0.9 * ease})`;
@@ -231,7 +231,7 @@ class PauseOverlay {
       is3D ? PALETTE.gold : PALETTE.emerald,
       1.8
     );
-    this.drawFittedText(ctx, `[F2] TOGGLE 2D / 3D VIEW`, sb.x + 28, sb.y + 32, sb.w - 160, {
+    this.drawFittedText(ctx, `KITCHEN VIEW`, sb.x + 28, sb.y + 32, sb.w - 160, {
       font: '900 15px "Outfit", sans-serif',
       fill: "#FFFDF7",
       align: "left"
@@ -298,7 +298,7 @@ class PauseOverlay {
     this.renderKitchenGuideStrip(ctx, lbl);
     this.drawFittedText(
       ctx,
-      `[ESC / START] Resume   ·   [F2] Toggle 2D/3D (${renderMode})   ·   [${lbl.p1Secondary}/${lbl.p2Secondary}] Toggle Music   ·   [Arrows / Stick] Navigate`,
+      `[ESC / START] Resume   ·   [P] Pause   ·   [${lbl.p1Secondary}/${lbl.p2Secondary}] Toggle Music   ·   [Arrows / Stick] Navigate`,
       cx,
       y + h - 38,
       w - 96,

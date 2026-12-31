@@ -196,7 +196,7 @@ class TutorialOverlay {
     const ease = 1 - Math.pow(1 - this.openAnim, 3);
     const { p1, p2 } = this.services.input;
     const lbl = this.services.input.getButtonLabels();
-    const renderMode = this.services.renderMode ?? "2D";
+    const renderMode = this.services.renderMode ?? "3D";
     const allChecked = this.p1StickDone && this.p2StickDone && this.p1ActionDone && this.p2ActionDone;
     ctx.save();
     ctx.fillStyle = `rgba(12, 7, 5, ${0.95 * ease})`;
@@ -217,7 +217,7 @@ class TutorialOverlay {
     );
     drawOutlinedText(
       ctx,
-      `[F2] VIEW MODE: ${renderMode}`,
+      `VIEW: ${renderMode}`,
       this.viewBadge.x + this.viewBadge.w * 0.5,
       this.viewBadge.y + this.viewBadge.h * 0.5 + 1,
       {
@@ -420,7 +420,7 @@ class TutorialOverlay {
     );
     this.drawFittedText(
       ctx,
-      "[F2] Toggle 2D / 3D   ·   [M] Mute   ·   [ESC] Back   ·   Tip: Sit elbow-to-elbow and share one gamepad or keyboard!",
+      "[P] Pause   ·   [M] Mute   ·   [ESC] Back   ·   Tip: Sit elbow-to-elbow and share one gamepad or keyboard!",
       LOGICAL_WIDTH * 0.5,
       966,
       1712,
@@ -449,7 +449,7 @@ class TutorialOverlay {
     );
     this.drawFittedText(
       ctx,
-      `Press [F2] anytime to switch 2D ↔ 3D`,
+      `Press [P] to pause your shift`,
       x + w - 28,
       y + 24,
       540,
