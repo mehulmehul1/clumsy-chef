@@ -4,9 +4,9 @@ import {rect,grad,label} from './pastry.js'
 import {dark,title,light,gold,red,teal} from './art/lilita.js'
 import {CHEF_CHAPTERS,CHEF_HATS,getLevelConfig,getChapterStars,getTotalLegendStars,getTotalCareerStars} from './bistro/games/ClumsyChefLevels.js'
 export function layout(){
- let {tall,h,w}=homeLayout(),tabs=[],nodes=[],area=tall?w:w*.686
+ let {tall,h,w}=homeLayout(),tabs=[],nodes=[],area=tall?w*.915:w*.686
  const top=tall?[[37,32,188,79],[37,131,305,74],[358,131,288,74],[662,131,298,74]]:[[60,28,173,70],[w-842,28,248,70],[w-572,28,228,70],[w-322,28,228,70]]
- const bar=tall?Math.max(632,h*.54):876,header=tall?252:186,th=tall?92:119,space=(area-86)/6
+ const bar=tall?Math.max(632,h*.54):876,header=tall?252:186,th=tall?92:119,space=((tall?w:area)-86)/6
  for(let j=0;j<6;j++)tabs.push([43+j*space,bar,space-12,th]);
  // Project the actual 3D plate locations for the selection tags & pointer.
  let aspect=canvas.width/canvas.height,dist=24,tilt=.91,st=Math.sin(tilt),ct=Math.cos(tilt)
@@ -69,7 +69,7 @@ export function career(g,c){
   for(let i=0;i<3;i++)star(c,x+b*(.021+i*.328),v,b*.166,s?.stars>i)
   if(s?.stars===4)star(c,x+r*.77,y-r*.72,b*.29)
  })
- c.fillStyle=grad(c,bar-54,60,'#08272c00',pine);c.fillRect(0,bar-54,area,61);rect(c,0,bar+6,area,h-bar,0,pine)
+ c.fillStyle=grad(c,bar-54,60,'#08272c00',pine);c.fillRect(0,bar-54,area,61);rect(c,0,bar+6,tall?w:area,h-bar,0,pine)
  L.tabs.forEach((r,i)=>{let [x,y,a,b]=r,on=ch.chapter===i+1;keycap(c,r,hit(p,r),on?lemon:cream);title(c,tall?'CH. '+(i+1):CHEF_CHAPTERS[i].name,x+a/2,y+b*.365,tall?35:31,a-22,pine);title(c,(tall?'':'SHIFTS  ')+(5*i+1)+' - '+(5*i+5),x+a/2,y+b*.711,tall?28:21,a-17,on?pine:chili)})
  card(c,g,L,p);if(!tall)title(c,pointer.touch?'TAP A PLATE TO PICK YOUR SHIFT':'LEFT / RIGHT    Shift          UP / DOWN    Chapter          ESC    Home',area*.5,1044,27,area*.9,cream);message(g,c,w*.5,header+18,850);c.restore()
 }

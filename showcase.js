@@ -3,7 +3,7 @@ import {homeLayout} from './foyer.js'
 import {layout} from './route.js'
 const {sin,cos,atan2,hypot,PI,min,max}=Math
 const actors=new Map()
-let stage=0
+let stage=0,stamp=0
 function piece(key,prop,id,parent,x,y,z,p=0,a=0,b=0,s=1,h=s,d=s){
  let t=actors.get(key)
  if(!t||t[prop]===undefined){
@@ -15,13 +15,13 @@ function piece(key,prop,id,parent,x,y,z,p=0,a=0,b=0,s=1,h=s,d=s){
   if(t.rotation.x!==p||t.rotation.y!==a||t.rotation.z!==b)t.rotation=[p,a,b]
   if(t.size.x!==s||t.size.y!==h||t.size.z!==d)t.size=[s,h,d]
  }
- t.showTick=stage;return t
+ t.showTick=stamp;return t
 }
 const body=(key,id,...args)=>piece(key,'paws',id,...args)
 function food(key,id,x,y,z,s=1,a=0,p=0,b=0){return piece(key,'platter',id,stage,x,y,z,p,a,b,s)}
 function burger(key,x,y,z,s,layers,t=0){
  let h=0,i=0
- for(let id of [1,...layers,0]){let tilt=sin(i*3.3+t)*.028;food(key+(i++),id,x+tilt*s,y+h*s,z,s,tilt*4+i*.59,0,tilt);h+=[.51,.18,.196,.052,.06,.68,.083,.52,.145][id]}
+ for(let id of [1,...layers,0]){let tilt=sin(i*3.3+t)*.028;food(key+(i++),id,x+tilt*s,y+h*s,z,s,tilt*4+i*.59,0,tilt);h+=[.51,.171,.187,.049,.045,.68,.066,.52,.108][id]}
 }
 function drink(k,i,x,y,z,s){food(k,i,x,y,z,s);food(k+'straw',i+3,x+.13*s,y+.94*s,z+.04*s,s)}
 function arm(key,id,u,v){let x=v[0]-u[0],y=v[1]-u[1],z=v[2]-u[2];body(key,id,2,...u,-atan2(y,hypot(x,z)),atan2(x,z),0,1,1,hypot(x,y,z))}
@@ -81,7 +81,7 @@ function sets(g,t){
  food('tomato',5,-6.44,.02,3.78,1.62);food('slice',6,-5.28,.02,3.78,1.24)
 }
 export function showcase(view,g,mode){
- stage=mode==='home'?2:mode==='career_map'?3:0
+ stamp++;stage=mode==='home'?2:mode==='career_map'?3:0
  const t=me?.reduceMotion?0:time.now,aspect=canvas.width/canvas.height
  if(stage===2){
   let {w,h,tall,panel}=homeLayout(),height=tall?5.82/aspect:max(5.22,6.52/(aspect*(1-panel/w)))
@@ -91,6 +91,6 @@ export function showcase(view,g,mode){
  }else if(stage===3){
   const {cam}=layout();view.at=[3,...cam.pos];view.rotation=[-cam.tilt,0,0];view.camera=cam.fov;sets(g,t)
  }
- for(let [key,item] of actors)if(item.showTick!==stage){destroy(item);actors.delete(key)}
+ for(let [key,item] of actors)if(item.showTick!==stamp){destroy(item);actors.delete(key)}
  return stage!==0
 }
