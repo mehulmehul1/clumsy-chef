@@ -9,7 +9,7 @@ import {TouchOverlayRenderer} from './bistro/ui/TouchOverlay.js'
 import {keys} from './controls.js'
 import {bind} from './bistro/prefs.js'
 import {seat} from './link.js'
-import {scene,three} from './stage.js'
+import {scene} from './stage.js'
 const picture=new OffscreenCanvas(1920,1080),ctx=picture.getContext('2d');
 export const textures={orderSlip:{source:picture}}
 export const shader=`
@@ -26,7 +26,7 @@ fn post(c:vec3f,uv:vec2f)->vec3f{
 }`
 const pad=spawn({controls:{}})
 let instance=null,previous=new Set(),machine=null
-function setup(t,b){seat(t);bind(b);const input=new InputManager(),audio=new AudioEngine(),juice=new JuiceEngine(),services={input,audio,juice,scene3d:three?scene:null,renderMode:three?'3D':'2D'};scene.ctx=ctx;instance=new ClumsyChef(services);instance.init();machine={input,audio,juice,pause:new PauseOverlay(services),tutorial:new TutorialOverlay(services),touch:new TouchOverlayRenderer(),state:'game',back:'game'};pad.shift=instance}
+function setup(t,b){seat(t);bind(b);const input=new InputManager(),audio=new AudioEngine(),juice=new JuiceEngine(),services={input,audio,juice,scene3d:scene,renderMode:'3D'};scene.ctx=ctx;instance=new ClumsyChef(services);instance.init();machine={input,audio,juice,pause:new PauseOverlay(services),tutorial:new TutorialOverlay(services),touch:new TouchOverlayRenderer(),state:'game',back:'game'};pad.shift=instance}
 function read(i,a,dt){let active=false;for(const key of keys){let b=pad.controls['b'+key];if(b.held||b.pressed){active=true;i.keysDown.add(key)}else i.keysDown.delete(key)}if(i.keysDown.has('KeyP'))i.keysDown.add('Escape');
  const scale=Math.min(canvas.width/1920,canvas.height/1080);function pos(p){return {x:(p.x-canvas.width/2)/scale+960,y:(p.y-canvas.height/2)/scale+540}}
  let p=pos(pointer);i.lastPointerWasTouch=pointer.touch;i.pointer.isInside=p.x>=0&&p.x<=1920&&p.y>=0&&p.y<=1080&&(!pointer.touch||i.touch.menusActive);i.pointer.x=p.x;i.pointer.y=p.y;i.pointerDownCurrent=pointer.down;
@@ -44,4 +44,4 @@ export function step(dt){if(!me)return;if(!instance){let t,b;for(let o of having
  if(screen==='playing'&&g.screen==='level_complete')page.moment('Dinner rush · '+g.score+' points',10,6);else if(n===0&&g.dishesServed>0)page.moment('First order up!',10,4)
  for(let t of having('view')){t.camera=2*Math.atan(Math.tan(29*Math.PI/360)*Math.max(1,16*canvas.height/(9*canvas.width)));t.rotation.x=-Math.atan2(20.847,6.374);t.at.y=20.847*scene.zoom;t.at.z=.15+6.374*scene.zoom}
 }
-on('frame',(now,dt)=>{if(!instance)return;let g=instance,m=machine,j=m.juice;ctx.save();ctx.clearRect(0,0,1920,1080);scene.sync(g,dt);g.render(ctx);if(m.state!=='tutorial'){j.renderParticles(ctx);j.renderFloatingTexts(ctx)}j.renderScreenFlash(ctx,1920,1080);if(m.state==='game')m.touch.render(ctx,m.input.getTouchOverlayState());if(m.state==='paused')m.pause.render(ctx,CLUMSY_CHEF_META);if(m.state==='tutorial')m.tutorial.render(ctx,CLUMSY_CHEF_META);g.net.note(ctx);ctx.restore();gpu.writeTexture(picture)})
+on('frame',(now,dt)=>{if(!instance)return;let g=instance,m=machine,j=m.juice;ctx.save();ctx.clearRect(0,0,1920,1080);g.services.scene3d=scene;g.services.renderMode="3D";scene.sync(g,dt);g.render(ctx);if(m.state!=='tutorial'){j.renderParticles(ctx);j.renderFloatingTexts(ctx)}j.renderScreenFlash(ctx,1920,1080);if(m.state==='game')m.touch.render(ctx,m.input.getTouchOverlayState());if(m.state==='paused')m.pause.render(ctx,CLUMSY_CHEF_META);if(m.state==='tutorial')m.tutorial.render(ctx,CLUMSY_CHEF_META);g.net.note(ctx);ctx.restore();gpu.writeTexture(picture)})

@@ -835,7 +835,7 @@ function loadCareerProgress() {
     const raw = prefs.getItem(CAREER_STORAGE_KEY);
     if (!raw) return createDefaultCareerProgress();
     const parsed = JSON.parse(raw);
-    const isDev = Boolean(import.meta.env?.DEV);
+    const isDev = false;
     const highest = isDev ? CHEF_LEVELS.length : Math.max(1, Math.min(CHEF_LEVELS.length, Math.floor(Number(parsed.highestUnlockedLevel ?? 1))));
     const stats = {};
     if (parsed.stats && typeof parsed.stats === "object") {

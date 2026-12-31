@@ -13,7 +13,7 @@ export class Link {
  const hit=(y)=>p.justPressed&&p.y>=y&&p.y<y+88&&p.x>=574&&p.x<1346
  if(hit(756)||i.p1.secondary.justPressed||i.p2.secondary.justPressed){g.openHomeScreen();return}
  if(hit(640)){open('spawn:invite');return}
- if(!h){if(hit(406)||i.system.enter.justPressed||i.system.space.justPressed){a.play('uiConfirm',1);this.role=partner(us,1)?'tv-host':'host-p1';i.setOnlineRole(this.role);g.openLevelIntro(g.career.highestUnlockedLevel)}return}
+ if(!h){if(hit(406)||i.system.enter.justPressed||i.system.space.justPressed){a.play('uiConfirm',1);this.role=partner(us,1)?'tv-host':'host-p1';i.setOnlineRole(this.role);g.openLevelIntro(g.selectedLevel)}return}
  const n=hit(522)?1:hit(406)||i.system.enter.justPressed||i.system.space.justPressed?2:0
  if(!n||partner(h,n))return
  us.team.side=n;us.team.host=h;this.role=n===2?'guest-p2':'qr-pad-p1';i.setOnlineRole(this.role);i.setTouchMode(pointer.touch?'single-p'+n:'off',false);a.play('uiConfirm',1);g.screen='playing';g.inputGuard=.2
