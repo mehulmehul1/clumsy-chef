@@ -39,7 +39,7 @@ function glaze(c,y,h,a,b){const g=c.createLinearGradient(0,y,0,y+h);g.addColorSt
 function paint(c,f,s,w){if(f){c.fillStyle=f;c.fill()}if(s){c.strokeStyle=s;c.lineWidth=w;c.stroke()}}
 function pill(c,x,y,w,h,r,f,s,d=5){c.beginPath();c.roundRect(x,y,w,h,r);paint(c,f,s,d)}
 function dot(c,x,y,w,h,f,s,d=4){c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);paint(c,f,s,d)}
-function text(c,t,x,y,size,f=ink,max=880,s=null){c.font=`900 ${size}px system-ui, sans-serif`;c.textBaseline='middle';c.textAlign='center';if(s){c.strokeStyle=s;c.lineWidth=size*.14;c.strokeText(t,x,y+4,max);c.strokeText(t,x,y,max)}c.fillStyle=f;c.fillText(t,x,y,max)}
+function text(c,t,x,y,size,f=ink,max=880,s=null){c.font=`900 ${size}px system-ui, sans-serif`;c.textBaseline='middle';c.textAlign='center';if(s){c.strokeStyle=s;c.lineWidth=size*.14;c.strokeText(t,x,y+4,max);c.strokeText(t,x,y,max)}c.strokeStyle=f;c.lineWidth=size*(size>=38?.063:.042);c.strokeText(t,x,y,max);c.fillStyle=f;c.fillText(t,x,y,max)}
 function line(c,f,w,x,y,...p){c.beginPath();c.moveTo(x,y);for(let j=0;j<p.length;j+=2)c.lineTo(p[j],p[j+1]);paint(c,null,f,w)}
 function star(c,x,y,r,f){c.beginPath();c.moveTo(x,y-r);for(let i=0;i<4;i++){let a=i*Math.PI/2;c.quadraticCurveTo(x,y,x+r*Math.cos(a),y+r*Math.sin(a))}paint(c,f)}
 function paw(c,x,y,k,left){
@@ -59,7 +59,7 @@ function paper(c,role,title,small){
  c.save();pill(c,-516,5,1032,167,[54,54,0,0],glaze(c,0,170,'#fa4050','#b90d36'));c.clip();c.fillStyle='#ffdfab1f';for(let x=-522;x<516;x+=48)c.fillRect(x,0,24,172);for(let j=0;j<172;j+=48)c.fillRect(-520,j,1040,24);c.restore()
  line(c,ink,7,-516,172,516,172);line(c,'#ffd291',3,-512,161,512,161)
  pill(c,-165,-27,330,65,33,ink,milk,5);text(c,role,0,6,32,'#83f8dc',302)
- text(c,title,0,98,71,milk,627,ink)
+ text(c,title,0,98,74,milk,575,ink)
  for(let s of [-1,1]){paw(c,406*s,98,1.08,s<0);star(c,s*459,32,20,gold);star(c,s*330,160,15,milk)}
  c.translate(-960,-118)
 }
@@ -83,7 +83,7 @@ function button(c,p,y,t,id,theme,key=false,left=false,x=574,w=772){
 function lobby(c,p){
  const h=cook(),l=partner(h||us,1),r=partner(h||us,2)
  paper(c,h?'GUEST':'HOST','CO-OP KITCHEN',false)
- text(c,h?l&&r?'Both paws are taken.':'Choose an open paw to join the chef.':l&&r?'Both friends are in! You start the shift.':'Invite friends. You control any free paw.',960,353,34)
+ text(c,h?l&&r?'Both paws are taken.':'Choose an open paw to join the chef.':l&&r?'Both friends are in! You start the shift.':(l||r)?'A friend joined! Clock in when ready.':'Invite friends. You control any free paw.',960,353,34)
  if(h){button(c,p,406,r?'RIGHT PAW TAKEN':'TAKE RIGHT PAW','paw',r?3:0,!r);button(c,p,522,l?'LEFT PAW TAKEN':'TAKE LEFT PAW','paw',l?3:0,false,true)}
  else {
  button(c,p,406,'CLOCK IN TOGETHER','go',0,true)
