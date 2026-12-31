@@ -54,12 +54,12 @@ function mascot(g,t){
  // Compress, snap, release and give under the catch. Both contacts at neutral.
  const pulse=(a,b)=>cycle<a||cycle>b?0:sin(PI*(cycle-a)/(b-a))
  const dip=pulse(.04,.52)+.78*pulse(1.58,1.94),snap=pulse(.52,.84),idle=pulse(1.94,3.55)
- const a=.144*snap-.16*dip+.041*idle,x=1.105,y=1.026+.095*snap-.119*dip+.033*idle,z=1.14
+ const a=.144*snap-.16*dip+.041*idle,x=1.16,y=1.59+.14*snap-.085*dip+.033*idle,z=1.38
  arm('hand1s',21,[.8,.63,.03],[1.49,.23,.34]);body('hand1e',24,2,1.49,.23,.34);body('hand1c',20,2,.8,.63,.03)
  arm('hand1a',25,[1.49,.23,.34],[x+.31*sin(a),y-.31*cos(a),z-.223])
  piece('turner','souvenir',1,2,x,y,z,0,0,a)
  const airborne=f>0&&f<1, spin=2*PI*f, lean=airborne?0:a
- const cx=x+.78*cos(lean)-.72*sin(lean)-.143*lift,cy=(airborne?1.026:y)+.78*sin(lean)+.72*cos(lean)+1.27*lift
+ const cx=x+.98*cos(lean)+.316*sin(lean)-.21*lift,cy=(airborne?1.59:y)+.98*sin(lean)-.316*cos(lean)+1.66*lift
  food('flip',2,cx+.09*sin(lean),cy-.09*cos(spin)*cos(lean),z-.09*sin(spin),.9,0,spin,lean)
  food('plate',12,-.52,0,1.96,.97);burger('b',-.52,.103,1.96,.96,[2,4,6,8],t)
  food('fry',10,.76,0,2.1,.87,-.21);drink('shake',13,-1.74,0,1.85,.86)
