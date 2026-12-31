@@ -19,13 +19,10 @@ class PauseOverlay {
   openAnim = 0;
   draggingVolume = false;
   // Shared responsive centered layout geometry (logical 1920x1080)
-  modal = { x: 200, y: 84, w: 1520, h: 912 };
-  volSlider = { x: 264, y: 284, w: 500, h: 28 };
-  musicBtn = { x: 264, y: 334, w: 500, h: 50 };
-  actionBtns = { x: 264, startY: 410, w: 500, h: 56, gap: 14 };
-  shortcutBox = { x: 264, y: 690, w: 500, h: 102 };
-  diagPanel = { x: 796, y: 234, w: 860, h: 558 };
-  guideStrip = { x: 264, y: 810, w: 1392, h: 92 };
+  volSlider = { x: 240, y: 646, w: 510, h: 28 };
+  musicBtn = { x: 202, y: 707, w: 586, h: 64 };
+  actionBtns = { x: 202, startY: 172, w: 586, h: 82, gap: 23 };
+  lastX=-1; lastY=-1;
   constructor(services) {
     this.services = services;
   }
@@ -63,6 +60,8 @@ class PauseOverlay {
     if (input.pointer.isInside) {
       const px = input.pointer.x;
       const py = input.pointer.y;
+      const moved = px !== this.lastX || py !== this.lastY;
+      this.lastX=px; this.lastY=py;
       const onSlider = pointInRect(
         px,
         py,
@@ -91,7 +90,7 @@ class PauseOverlay {
       for (let i = 0; i < OPTIONS.length; i++) {
         const by = btnStartY + i * (btnH + btnGap);
         if (pointInRect(px, py, btnX, by, btnW, btnH)) {
-          if (this.selectedIndex !== i) {
+          if ((moved || input.pointer.justPressed) && !this.draggingVolume && this.selectedIndex !== i) {
             this.selectedIndex = i;
             audio.play("uiMove", 1.02);
           }
@@ -104,405 +103,113 @@ class PauseOverlay {
     } else if (!input.pointer.isDown) {
       this.draggingVolume = false;
     }
+    if (input.pointer.justPressed) return null;
     if (input.p1.primary.justPressed || input.p2.primary.justPressed || input.p2.taunt.justPressed || input.system.space.justPressed || input.system.enter.justPressed) {
       audio.play("uiConfirm", 1);
       return OPTIONS[this.selectedIndex].action;
     }
     return null;
   }
-  render(ctx, gameMeta) {
-    const ease = 1 - Math.pow(1 - this.openAnim, 3);
-    const { audio, input } = this.services;
-    const lbl = input.getButtonLabels();
-    const renderMode = this.services.renderMode ?? "3D";
-    const is3D = renderMode === "3D";
-    ctx.save();
-    ctx.fillStyle = `rgba(12, 7, 5, ${0.9 * ease})`;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-    const cx = LOGICAL_WIDTH * 0.5;
-    const cy = LOGICAL_HEIGHT * 0.5;
-    const scale = 0.94 + 0.06 * ease;
-    ctx.translate(cx, cy);
-    ctx.scale(scale, scale);
-    ctx.translate(-cx, -cy);
-    const { x, y, w, h } = this.modal;
-    drawRoundedRect(ctx, x + 8, y + 12, w, h, 30, "rgba(0, 0, 0, 0.55)");
-    drawRoundedRect(ctx, x, y, w, h, 30, "#1E120D", "#F59E0B", 4);
-    drawRoundedRect(ctx, x + 16, y + 16, w - 32, h - 32, 22, void 0, "rgba(255, 209, 102, 0.24)", 2);
-    this.drawFittedText(ctx, `${gameMeta.title}  ·  KITCHEN BREAK`, cx, y + 48, w - 160, {
-      font: '800 16px "Outfit", sans-serif',
-      fill: "#FDE68A",
-      align: "center"
-    });
-    drawOutlinedText(ctx, "PAUSED", cx, y + 94, {
-      font: '900 50px "Outfit", sans-serif',
-      fill: "#FFFDF7",
-      stroke: "rgba(12, 7, 5, 0.95)",
-      strokeWidth: 6
-    });
-    ctx.fillStyle = "rgba(255, 209, 102, 0.2)";
-    ctx.fillRect(x + 64, y + 132, w - 128, 2);
-    const vs = this.volSlider;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#FDE68A";
-    ctx.font = '900 16px "Outfit", sans-serif';
-    ctx.fillText("KITCHEN AUDIO MIXER", vs.x, vs.y - 24);
-    const volPct = audio.isMuted ? 0 : Math.round(audio.masterVolume * 100);
-    ctx.textAlign = "right";
-    ctx.fillStyle = volPct > 0 ? "#FFFFFF" : "#CBD5E1";
-    ctx.font = '800 16px "JetBrains Mono", monospace';
-    ctx.fillText(audio.isMuted ? "MUTED [M]" : `${volPct}%`, vs.x + vs.w, vs.y - 24);
-    drawRoundedRect(ctx, vs.x, vs.y + 8, vs.w, 12, 6, "rgba(255, 255, 255, 0.14)", "rgba(255, 255, 255, 0.26)", 1.5);
-    const fillRatio = audio.isMuted ? 0 : audio.masterVolume;
-    if (fillRatio > 5e-3) {
-      drawRoundedRect(ctx, vs.x, vs.y + 8, vs.w * fillRatio, 12, 6, PALETTE.gold);
+  render(c) {
+    const {input:i,audio:a}=this.services, l=i.getButtonLabels(), touch=i.lastPointerWasTouch;
+    begin(c,this.openAnim,'PAUSED');
+    const {x,startY,w,h,gap}=this.actionBtns;
+    for(let k=0;k<4;k++){
+      let y=startY+k*(h+gap), on=this.selectedIndex===k;
+      button(c,x,y,w,h,on);
+      icon(c,k,x+58,y+41,1.06);
+      word(c,['RESUME','CONTROLS','RESTART LEVEL','CAREER MAP'][k],x+302,y+41,36,ink,367);
+      if(on) line(c,[x+w-57,y+28,x+w-43,y+41,x+w-57,y+54],ink,9);
     }
-    const thumbX = vs.x + vs.w * fillRatio;
-    ctx.fillStyle = "#FFFDF7";
-    ctx.strokeStyle = "#78350F";
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.arc(thumbX, vs.y + 14, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    const mb = this.musicBtn;
-    const musicOn = audio.isMusicEnabled && !audio.isMuted;
-    drawRoundedRect(
-      ctx,
-      mb.x,
-      mb.y,
-      mb.w,
-      mb.h,
-      14,
-      musicOn ? "rgba(16, 185, 129, 0.2)" : "rgba(255, 255, 255, 0.08)",
-      musicOn ? PALETTE.emerald : "rgba(255, 255, 255, 0.26)",
-      2
-    );
-    this.drawFittedText(
-      ctx,
-      `BISTRO JAZZ GROOVE  [${lbl.p1Secondary}/${lbl.p2Secondary}]`,
-      mb.x + 20,
-      mb.y + mb.h * 0.5 + 1,
-      mb.w - 96,
-      {
-        font: '800 18px "Outfit", sans-serif',
-        fill: "#F8FAFC",
-        align: "left"
-      }
-    );
-    ctx.textAlign = "right";
-    ctx.fillStyle = musicOn ? PALETTE.emerald : "#CBD5E1";
-    ctx.font = '900 18px "JetBrains Mono", monospace';
-    ctx.fillText(musicOn ? "ON" : "OFF", mb.x + mb.w - 20, mb.y + mb.h * 0.5 + 1);
-    const { x: btnX, startY: btnStartY, w: btnW, h: btnH, gap: btnGap } = this.actionBtns;
-    OPTIONS.forEach((opt, idx) => {
-      const by = btnStartY + idx * (btnH + btnGap);
-      const selected = idx === this.selectedIndex;
-      drawRoundedRect(
-        ctx,
-        btnX,
-        by,
-        btnW,
-        btnH,
-        15,
-        selected ? opt.accent : "rgba(255, 255, 255, 0.08)",
-        selected ? "#FFFFFF" : "rgba(255, 255, 255, 0.22)",
-        selected ? 3 : 1.5
-      );
-      this.drawFittedText(ctx, opt.label, btnX + btnW * 0.5, by + btnH * 0.5 + 1, btnW - 36, {
-        font: '900 20px "Outfit", sans-serif',
-        fill: selected ? "#160D09" : "#FFFDF7",
-        stroke: selected ? void 0 : "rgba(12, 7, 5, 0.85)",
-        strokeWidth: 3,
-        align: "center"
-      });
-    });
-    const sb = this.shortcutBox;
-    drawRoundedRect(ctx, sb.x, sb.y, sb.w, sb.h, 16, "rgba(12, 7, 5, 0.72)", "rgba(255, 209, 102, 0.3)", 1.8);
-    drawRoundedRect(
-      ctx,
-      sb.x + 14,
-      sb.y + 12,
-      sb.w - 28,
-      38,
-      10,
-      is3D ? "rgba(217, 119, 6, 0.24)" : "rgba(16, 185, 129, 0.22)",
-      is3D ? PALETTE.gold : PALETTE.emerald,
-      1.8
-    );
-    this.drawFittedText(ctx, `KITCHEN VIEW`, sb.x + 28, sb.y + 32, sb.w - 160, {
-      font: '900 15px "Outfit", sans-serif',
-      fill: "#FFFDF7",
-      align: "left"
-    });
-    ctx.textAlign = "right";
-    ctx.fillStyle = is3D ? "#FDE68A" : "#A7F3D0";
-    ctx.font = '900 15px "JetBrains Mono", monospace';
-    ctx.fillText(`MODE: ${renderMode}`, sb.x + sb.w - 28, sb.y + 32);
-    this.drawFittedText(
-      ctx,
-      `[M] Mute Audio   ·   [T] Warm-Up Overlay   ·   [ESC] Resume`,
-      sb.x + sb.w * 0.5,
-      sb.y + 74,
-      sb.w - 28,
-      {
-        font: '700 14px "Plus Jakarta Sans", sans-serif',
-        fill: "#E2E8F0",
-        align: "center"
-      }
-    );
-    const { x: diagX, y: diagY, w: diagW, h: diagH } = this.diagPanel;
-    drawRoundedRect(ctx, diagX, diagY, diagW, diagH, 22, "rgba(12, 7, 5, 0.82)", "rgba(255, 209, 102, 0.28)", 2);
-    const padTitle = input.status.connected ? `SPLIT-CONTROLLER LEGEND  ·  ${input.status.name.toUpperCase()}` : "SPLIT-CONTROLLER & KEYBOARD LEGEND";
-    this.drawFittedText(ctx, padTitle, diagX + diagW * 0.5, diagY + 30, diagW - 48, {
-      font: '900 17px "Outfit", sans-serif',
-      fill: "#FDE68A",
-      align: "center"
-    });
-    this.renderSplitControllerDiagram(ctx, diagX + diagW * 0.5, diagY + 188, lbl);
-    const cardY = diagY + 324;
-    const cardGap = 20;
-    const cardW = (diagW - 48 - cardGap) / 2;
-    const cardH = 212;
-    this.renderBindingCard(ctx, {
-      x: diagX + 24,
-      y: cardY,
-      w: cardW,
-      h: cardH,
-      title: "P1 · LEFT HAND (CYAN)",
-      accent: PALETTE.p1,
-      bg: "rgba(0, 229, 255, 0.1)",
-      lines: [
-        `Move: L-Stick / WASD`,
-        `Grab & Pour: Hold ${lbl.p1Primary} / Shift / E`,
-        `Chop · Spread · Toss: Tap ${lbl.p1Secondary} / Q`,
-        `Cheer: ${lbl.p1Taunt} / 1`
-      ]
-    });
-    this.renderBindingCard(ctx, {
-      x: diagX + 24 + cardW + cardGap,
-      y: cardY,
-      w: cardW,
-      h: cardH,
-      title: "P2 · RIGHT HAND (CORAL)",
-      accent: PALETTE.p2,
-      bg: "rgba(255, 46, 126, 0.1)",
-      lines: [
-        `Move: R-Stick / Arrows`,
-        `Grab & Pour: Hold ${lbl.p2Primary} / Enter`,
-        `Flip · Bell · Toss: Tap ${lbl.p2Secondary} / O`,
-        `Cheer: ${lbl.p2Taunt} / 0`
-      ]
-    });
-    this.renderKitchenGuideStrip(ctx, lbl);
-    this.drawFittedText(
-      ctx,
-      `[ESC / START] Resume   ·   [P] Pause   ·   [${lbl.p1Secondary}/${lbl.p2Secondary}] Toggle Music   ·   [Arrows / Stick] Navigate`,
-      cx,
-      y + h - 38,
-      w - 96,
-      {
-        font: '700 15px "Plus Jakarta Sans", sans-serif',
-        fill: "#E2E8F0",
-        align: "center"
-      }
-    );
-    ctx.restore();
-  }
-  renderBindingCard(ctx, opts) {
-    const { x, y, w, h, title, accent, bg, lines } = opts;
-    drawRoundedRect(ctx, x, y, w, h, 16, bg, accent, 2);
-    this.drawFittedText(ctx, title, x + 20, y + 30, w - 40, {
-      font: '900 16px "Outfit", sans-serif',
-      fill: accent,
-      align: "left"
-    });
-    lines.forEach((line, idx) => {
-      const isLast = idx === lines.length - 1;
-      this.drawFittedText(ctx, `• ${line}`, x + 20, y + 70 + idx * 34, w - 40, {
-        font: isLast ? '700 14.5px "JetBrains Mono", monospace' : '700 15.5px "Plus Jakarta Sans", sans-serif',
-        fill: isLast ? "#CBD5E1" : "#F8FAFC",
-        align: "left"
-      });
-    });
-  }
-  renderKitchenGuideStrip(ctx, lbl) {
-    const { x, y, w, h } = this.guideStrip;
-    drawRoundedRect(ctx, x, y, w, h, 16, "rgba(12, 7, 5, 0.78)", "rgba(255, 209, 102, 0.25)", 1.8);
-    const tiles = [
-      {
-        title: "CHOP",
-        accent: "#38BDF8",
-        desc: `Set veggie on board + ${lbl.p1Secondary}/Q`
-      },
-      {
-        title: "FRYER",
-        accent: "#F59E0B",
-        desc: "Drop raw fries; grab when crispy"
-      },
-      {
-        title: "SPREADS",
-        accent: "#EF4444",
-        desc: `Grab bottle; ${lbl.p1Secondary}/drop on plate`
-      },
-      {
-        title: "DRINKS",
-        accent: "#EC4899",
-        desc: `Tap ${lbl.p1Primary}/${lbl.p2Primary} at soda fountain`
-      },
-      {
-        title: "ALLEY-OOP",
-        accent: PALETTE.emerald,
-        desc: `${lbl.p1Secondary}/${lbl.p2Secondary} toss; partner ${lbl.p1Primary}/${lbl.p2Primary} catch`
-      }
-    ];
-    const padX = 14;
-    const gap = 12;
-    const tileW = (w - padX * 2 - gap * (tiles.length - 1)) / tiles.length;
-    const tileY = y + 12;
-    const tileH = h - 24;
-    tiles.forEach((tile, idx) => {
-      const tx = x + padX + idx * (tileW + gap);
-      drawRoundedRect(ctx, tx, tileY, tileW, tileH, 11, "rgba(255, 255, 255, 0.06)", tile.accent, 1.5);
-      this.drawFittedText(ctx, tile.title, tx + 12, tileY + 21, tileW - 24, {
-        font: '900 14px "Outfit", sans-serif',
-        fill: tile.accent,
-        align: "left"
-      });
-      this.drawFittedText(ctx, tile.desc, tx + 12, tileY + 46, tileW - 24, {
-        font: '700 13.5px "Plus Jakarta Sans", sans-serif',
-        fill: "#F8FAFC",
-        align: "left"
-      });
-    });
-  }
-  renderSplitControllerDiagram(ctx, cx, cy, lbl) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    drawRoundedRect(ctx, -162, -96, 86, 26, 10, "rgba(0, 229, 255, 0.25)", PALETTE.p1, 2.5);
-    drawRoundedRect(ctx, 76, -96, 86, 26, 10, "rgba(255, 46, 126, 0.25)", PALETTE.p2, 2.5);
-    drawRoundedRect(ctx, -154, -66, 82, 20, 8, "rgba(0, 229, 255, 0.45)", "#FFFFFF", 2);
-    drawRoundedRect(ctx, 72, -66, 82, 20, 8, "rgba(255, 46, 126, 0.45)", "#FFFFFF", 2);
-    ctx.fillStyle = "#182436";
-    ctx.strokeStyle = PALETTE.p1;
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(0, -52);
-    ctx.lineTo(-142, -52);
-    ctx.quadraticCurveTo(-208, -48, -214, 34);
-    ctx.quadraticCurveTo(-216, 98, -168, 100);
-    ctx.quadraticCurveTo(-124, 100, -104, 46);
-    ctx.lineTo(0, 46);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#2A1826";
-    ctx.strokeStyle = PALETTE.p2;
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(0, -52);
-    ctx.lineTo(142, -52);
-    ctx.quadraticCurveTo(208, -48, 214, 34);
-    ctx.quadraticCurveTo(216, 98, 168, 100);
-    ctx.quadraticCurveTo(124, 100, 104, 46);
-    ctx.lineTo(0, 46);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = PALETTE.gold;
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([6, 6]);
-    ctx.beginPath();
-    ctx.moveTo(0, -82);
-    ctx.lineTo(0, 72);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = "#0F172A";
-    ctx.strokeStyle = PALETTE.p1;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(-122, -4, 28, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = PALETTE.p1;
-    ctx.beginPath();
-    ctx.arc(-122, -4, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
-    ctx.fillRect(-74, 6, 30, 10);
-    ctx.fillRect(-64, -4, 10, 30);
-    ctx.fillStyle = "#0F172A";
-    ctx.strokeStyle = PALETTE.p2;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(64, 14, 28, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = PALETTE.p2;
-    ctx.beginPath();
-    ctx.arc(64, 14, 14, 0, Math.PI * 2);
-    ctx.fill();
-    const faceOffsets = [
-      [136, -24, "#FACC15"],
-      [158, -6, "#EF4444"],
-      [114, -6, "#38BDF8"],
-      [136, 12, "#22C55E"]
-    ];
-    for (const [fx, fy, col] of faceOffsets) {
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.arc(fx, fy, 8, 0, Math.PI * 2);
-      ctx.fill();
+    paper(c,202,588,586,108);
+    word(c,'VOLUME',236,619,23,ink,200,'left');
+    if(!touch)word(c,'←   →',495,619,24);
+    word(c,a.isMuted?'MUTED':Math.round(a.masterVolume*100)+'%',753,619,24,'#aa1739',125,'right');
+    const f=a.isMuted?0:a.masterVolume;
+    rect(c,240,650,510,20,10,'#dbb493',ink,4);
+    if(f>0)rect(c,241,652,508*f,16,8,mint);
+    dot(c,240+510*f,660,21,gold,ink,5); dot(c,235+510*f,654,6,'white');
+    const music=a.isMusicEnabled;
+    button(c,202,707,586,64,false);
+    word(c,'♫   MUSIC',239,740,28,ink,200,'left');
+    if(!touch)word(c,l.p1Secondary+'  /  '+l.p2Secondary,511,740,24,'#94433d');
+    rect(c,615,718,149,42,23,music?mint:'#e5bdac',ink,4);
+    dot(c,music?740:639,739,16,'white',ink,3); word(c,music?'ON':'OFF',music?671:710,740,22);
+    paper(c,834,172,886,606);
+    word(c,'PAW CONTROLS',1277,227,40);
+    for(let k=0;k<2;k++){
+      let x=862+424*k;
+      rect(c,x,275,406,79,22,k?pink:mint,ink,4); paw(c,x+52,314,k);
+      word(c,k?'P2   RIGHT':'P1   LEFT',x+233,316,31);
+      bindings(c,i,k,x+9,405,388,78);
     }
-    ctx.font = '900 13.5px "JetBrains Mono", monospace';
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "right";
-    ctx.fillStyle = PALETTE.p1;
-    ctx.fillText(`${lbl.p1Primary} GRAB`, -174, -84);
-    ctx.fillText(`${lbl.p1Secondary} ACTION`, -168, -56);
-    ctx.fillText("L-STICK", -222, -4);
-    ctx.textAlign = "left";
-    ctx.fillStyle = PALETTE.p2;
-    ctx.fillText(`GRAB ${lbl.p2Primary}`, 174, -84);
-    ctx.fillText(`ACTION ${lbl.p2Secondary}`, 168, -56);
-    ctx.fillText("R-STICK", 222, 14);
-    ctx.restore();
-  }
-  drawFittedText(ctx, text, x, y, maxWidth, opts) {
-    ctx.save();
-    ctx.font = opts.font;
-    ctx.textAlign = opts.align ?? "center";
-    ctx.textBaseline = "middle";
-    ctx.lineJoin = "round";
-    let fitted = text;
-    if (maxWidth > 0 && ctx.measureText(fitted).width > maxWidth) {
-      const match = /^(\d+\s+)(\d+(?:\.\d+)?)(px\s+.+)$/.exec(opts.font);
-      if (match) {
-        const baseSize = Number(match[2]);
-        const minSize = Math.max(11, Math.round(baseSize * 0.78));
-        for (let s = baseSize - 1; s >= minSize; s--) {
-          ctx.font = `${match[1]}${s}${match[3]}`;
-          if (ctx.measureText(fitted).width <= maxWidth) break;
-        }
-      }
-      if (ctx.measureText(fitted).width > maxWidth) {
-        while (fitted.length > 4 && ctx.measureText(`${fitted}…`).width > maxWidth) {
-          fitted = fitted.slice(0, -1);
-        }
-        fitted = `${fitted.trimEnd()}…`;
-      }
-    }
-    if (opts.stroke) {
-      ctx.strokeStyle = opts.stroke;
-      ctx.lineWidth = opts.strokeWidth ?? 4;
-      ctx.strokeText(fitted, x, y);
-    }
-    ctx.fillStyle = opts.fill;
-    ctx.fillText(fitted, x, y);
-    ctx.restore();
+    word(c,touch?'Tap Controls for the station guide':i.status.connected?i.status.name:'Hold to grab. Release to drop.',1277,724,27,'#934339',792);
+    guide(c,i,834);
+    word(c,touch?'Tap an option to continue':'↑ ↓   Choose      •      SPACE   Select      •      M   Mute      •      ESC / P   Resume',960,1024,25,cream);
+    c.restore();
   }
 }
-export {
-  PauseOverlay
-};
+export {PauseOverlay};
+export const ink='#39182a',cream='#fff4d8',gold='#ffd335',mint='#64ead5',pink='#ff8897';
+function fill(c,color,edge,n){if(color){c.fillStyle=color;c.fill()}if(edge){c.strokeStyle=edge;c.lineWidth=n;c.stroke()}}
+export function dot(c,x,y,r,color,edge,n=4){c.beginPath();c.arc(x,y,r,0,Math.PI*2);fill(c,color,edge,n)}
+export function rect(c,x,y,w,h,r,color,edge,n=4){c.beginPath();c.roundRect(x,y,w,h,r);fill(c,color,edge,n)}
+export function line(c,p,color=ink,n=5,bg){c.beginPath();c.moveTo(p[0],p[1]);for(let a=2;a<p.length;a+=2)c.lineTo(p[a],p[a+1]);if(bg)c.closePath();fill(c,bg,color,n)}
+export function word(c,s,x,y,size,color=ink,w=1800,align='center',outline=0){
+  c.font=`900 ${size}px system-ui, sans-serif`; c.textAlign=align;c.textBaseline='middle';
+  if(outline){c.lineWidth=outline;c.strokeStyle=ink;c.strokeText(s,x,y+6,w);c.strokeText(s,x,y,w)}
+  c.fillStyle=color;c.fillText(s,x,y,w);
+}
+export function begin(c,t,title){
+  c.save();c.lineCap='round';c.lineJoin='round';
+  let g=c.createLinearGradient(0,0,0,1080);g.addColorStop(0,'#ef344b');g.addColorStop(.45,'#bc163b');g.addColorStop(1,'#66152f');
+  c.fillStyle=g;c.fillRect(0,0,1920,1080);
+  c.fillStyle='#fff4d81c';for(let x=0;x<1920;x+=48){c.fillRect(x,0,24,48);c.fillRect(x,1032,24,48)}c.fillRect(0,0,1920,24);c.fillRect(0,1056,1920,24);
+  c.translate(0,24*(1-t)**3);
+  word(c,title,960,89,78,cream,960,'center',14);
+  for(let k of [-1,1]){let x=960+k*(Math.min(c.measureText(title).width,960)/2+56);spark(c,x,92,23);spark(c,x+k*36,65,11)}
+}
+function spark(c,x,y,r){line(c,[x,y-r*1.35,x+r*.32,y-r*.32,x+r,y,x+r*.32,y+r*.32,x,y+r*1.35,x-r*.32,y+r*.32,x-r,y,x-r*.32,y-r*.32],ink,4,gold)}
+export function paper(c,x,y,w,h){rect(c,x,y+10,w,h,34,'#e3a06b',ink,7);rect(c,x,y,w,h,34,cream,ink,6);rect(c,x+8,y+8,w-16,h-16,26,null,'white',4)}
+export function button(c,x,y,w,h,on){
+  let g=c.createLinearGradient(x,y,x,y+h);g.addColorStop(0,on?'#fff28b':'white');g.addColorStop(1,on?'#ffba0a':'#ffedc7');
+  rect(c,x,y+9,w,h,26,on?'#ef780d':'#cd8358',ink,7);rect(c,x,y,w,h,26,g,ink,6);
+  rect(c,x+9,y+7,w-18,h*.38,18,'#ffffff4d');line(c,[x+29,y+11,x+68,y+11],'#ffffffe0',5);
+}
+export function paw(c,x,y,k){c.save();c.translate(x,y);c.rotate(k?.18:-.18);for(let i=-1;i<=1;i++)dot(c,i*20,-16+6*i*i,10,cream,ink,4);rect(c,-21,0,42,30,15,cream,ink,4);dot(c,-7,11,5,k?pink:mint);c.restore()}
+export function icon(c,k,x,y,z=1){
+  c.save();c.translate(x,y);c.scale(z,z);c.rotate(-.1);
+  if(k===0)line(c,[-15,-22,22,0,-15,22],ink,5,mint);
+  if(k===1){rect(c,-27,-17,54,37,15,mint,ink,5);line(c,[-19,1,-5,1]);line(c,[-12,-6,-12,8]);dot(c,11,6,4,ink);dot(c,18,-4,4,ink)}
+  if(k===2){c.beginPath();c.arc(0,1,17,-.6,Math.PI*1.43);fill(c,null,ink,13);fill(c,null,'#ff5964',6);line(c,[-6,-27,10,-16,-6,-6],ink,4,pink)}
+  if(k===3){line(c,[-26,-14,-9,-21,9,-13,26,-20,26,15,9,22,-9,14,-26,21],ink,4,mint);dot(c,3,-7,13,'#ff435a');line(c,[-9,-3,3,12,15,-3],'#ff435a',3,'#ff435a');dot(c,3,-8,5,cream)}
+  if(k===4){dot(c,0,5,22,'#ff4852',ink,4);line(c,[-15,-17,-3,-16,4,-26,7,-17,16,-16,3,-9],ink,3,mint);dot(c,-10,2,5,cream)}
+  if(k===5){for(let i=-2;i<=2;i++)rect(c,i*9-4,-30+4*(i*i%3),9,40,3,gold,ink,3);line(c,[-25,-6,0,0,25,-6,18,25,-18,25],ink,4,'#ff4254');dot(c,0,12,7,gold)}
+  if(k===6){rect(c,-7,-29,14,25,6,gold,ink);rect(c,-17,-15,34,41,9,'#ff4657',ink);rect(c,-11,-2,22,16,4,cream)}
+  if(k===7){line(c,[0,-9,4,-26,16,-30]);line(c,[-19,-9,19,-9,14,27,-14,27],ink,4,mint);rect(c,-24,-14,48,9,5,cream,ink);dot(c,0,10,8,cream)}
+  if(k===8){rect(c,-24,-16,48,35,17,'#ffad38',ink);rect(c,-26,-2,52,11,6,ink);line(c,[-21,0,21,0],mint,4);dot(c,-7,-9,2,cream);dot(c,4,-10,2,cream);line(c,[-31,1,-42,1]);line(c,[-28,12,-36,12])}
+  c.restore();
+}
+export function bindings(c,i,k,x,y,w,gap){
+  const l=i.getButtonLabels(),p=k?i.p2:i.p1,pad=i.status.connected,t=i.lastPointerWasTouch;
+  const names=k?['Arrows','Enter','K / O','0']:['WASD','E / Shift','Q','1'];
+  const extras=k?['R-Stick',l.p2Primary,l.p2Secondary,l.p2Taunt]:['L-Stick',l.p1Primary,l.p1Secondary,l.p1Taunt];
+  const labels=['Move','Grab & pour',k?'Flip / bell / toss':'Chop / spread / toss','Cheer'];
+  for(let j=0;j<4;j++){
+    let cy=y+j*gap,kw=w*.415,down=[Math.hypot(p.moveX,p.moveY)>.35,p.primary.pressed,p.secondary.pressed,p.taunt.pressed][j];
+    let text=t?['Stick','Grab','Action','Cheer'][j]:pad?extras[j]+'  •  '+names[j]:names[j];
+    word(c,labels[j],x,cy,26,ink,w-kw-18,'left');
+    rect(c,x+w-kw,cy-20,kw,46,13,ink);rect(c,x+w-kw,cy-24,kw,45,13,down?gold:k?'#ffc2c0':'#b1f9eb',ink,3);
+    word(c,text,x+w-kw/2,cy-1,24,ink,kw-18);
+  }
+}
+export function guide(c,i,y){
+  paper(c,105,y,1710,136);
+  const data=[['CHOP BOARD','Set down a veggie.','Tap action to slice.'],['FRYER','Drop in raw fries.','Grab when golden.'],['SAUCES','Grab a sauce.','Drop it on the plate.'],['DRINKS','Grab at the tap.','Serve the full cup.'],['ALLEY-OOP','Tap action to toss.','Grab to catch!']];
+  for(let k=0;k<5;k++){
+    let x=120+k*337;
+    if(k)line(c,[x,y+26,x,y+110],'#eac19d',3);
+    icon(c,k+4,x+49,y+67,1.12);
+    data[k].forEach((s,j)=>word(c,s,x+94,y+37+j*32,j?22:24,j?ink:'#b21d39',227,'left'));
+  }
+}

@@ -29,13 +29,9 @@ class TutorialOverlay {
   calSignX = 1;
   calFlashTimer = 0;
   // Responsive safe-area centered layout (logical 1920x1080)
-  viewBadge = { x: 104, y: 74, w: 268, h: 46 };
-  skipBtn = { x: 1584, y: 74, w: 232, h: 46 };
-  p1Card = { x: 104, y: 204, w: 824, h: 444 };
-  p2Card = { x: 992, y: 204, w: 824, h: 444 };
-  calibrateBtn = { x: 1580, y: 232, w: 208, h: 40 };
-  guideRow = { x: 104, y: 668, w: 1712, h: 154 };
-  startBtn = { x: 540, y: 856, w: 840, h: 68 };
+  skipBtn = { x: 1560, y: 56, w: 235, h: 70 };
+  calibrateBtn = { x: 1560, y: 215, w: 216, h: 56 };
+  startBtn = { x: 540, y: 856, w: 840, h: 94 };
   constructor(services) {
     this.services = services;
   }
@@ -156,7 +152,7 @@ class TutorialOverlay {
       this.calibrateBtn.w,
       this.calibrateBtn.h
     );
-    if (this.calibrateBtnHover && input.pointer.justPressed) {
+    if (input.status.connected && this.calibrateBtnHover && input.pointer.justPressed) {
       if (this.calStep !== "idle") {
         this.calStep = "idle";
         audio.play("uiMove", 0.85);
@@ -192,485 +188,39 @@ class TutorialOverlay {
     }
     return null;
   }
-  render(ctx, gameMeta) {
-    const ease = 1 - Math.pow(1 - this.openAnim, 3);
-    const { p1, p2 } = this.services.input;
-    const lbl = this.services.input.getButtonLabels();
-    const renderMode = this.services.renderMode ?? "3D";
-    const allChecked = this.p1StickDone && this.p2StickDone && this.p1ActionDone && this.p2ActionDone;
-    ctx.save();
-    ctx.fillStyle = `rgba(12, 7, 5, ${0.95 * ease})`;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-    drawAdditiveGlow(ctx, 500, 440, 420, PALETTE.p1, 0.1);
-    drawAdditiveGlow(ctx, 1420, 440, 420, PALETTE.p2, 0.1);
-    const is3D = renderMode === "3D";
-    drawRoundedRect(
-      ctx,
-      this.viewBadge.x,
-      this.viewBadge.y,
-      this.viewBadge.w,
-      this.viewBadge.h,
-      14,
-      is3D ? "rgba(217, 119, 6, 0.24)" : "rgba(16, 185, 129, 0.22)",
-      is3D ? PALETTE.gold : PALETTE.emerald,
-      2
-    );
-    drawOutlinedText(
-      ctx,
-      `VIEW: ${renderMode}`,
-      this.viewBadge.x + this.viewBadge.w * 0.5,
-      this.viewBadge.y + this.viewBadge.h * 0.5 + 1,
-      {
-        font: '900 16px "JetBrains Mono", monospace',
-        fill: is3D ? "#FDE68A" : "#A7F3D0",
-        stroke: "rgba(8, 10, 22, 0.92)",
-        strokeWidth: 4
-      }
-    );
-    drawRoundedRect(
-      ctx,
-      this.skipBtn.x,
-      this.skipBtn.y,
-      this.skipBtn.w,
-      this.skipBtn.h,
-      14,
-      this.skipBtnHover ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.09)",
-      "rgba(255,255,255,0.34)",
-      1.8
-    );
-    drawOutlinedText(ctx, "DONE  [SPACE]", this.skipBtn.x + this.skipBtn.w * 0.5, this.skipBtn.y + 24, {
-      font: '800 16px "Outfit", sans-serif',
-      fill: "#F8FAFC",
-      stroke: "rgba(8, 10, 22, 0.9)",
-      strokeWidth: 3.5
-    });
-    const subtitle = gameMeta ? `SPLIT-CONTROLLER WARM-UP  ·  ${gameMeta.title}` : "CO-OP WARM-UP  ·  TWO HANDS, ONE CLUMSY CHEF";
-    this.drawFittedText(ctx, subtitle, LOGICAL_WIDTH * 0.5, 68, 920, {
-      font: '800 17px "Outfit", sans-serif',
-      fill: PALETTE.gold,
-      align: "center"
-    });
-    drawOutlinedText(ctx, "SHARE THE CONTROLLER!", LOGICAL_WIDTH * 0.5, 118, {
-      font: '900 50px "Outfit", sans-serif',
-      fill: "#FFFFFF",
-      stroke: "rgba(8, 10, 22, 0.95)",
-      strokeWidth: 7
-    });
-    this.drawFittedText(
-      ctx,
-      "P1 controls the LEFT HAND (Cyan) and P2 controls the RIGHT HAND (Coral). Test sticks & triggers below!",
-      LOGICAL_WIDTH * 0.5,
-      168,
-      1460,
-      {
-        font: '600 20px "Plus Jakarta Sans", sans-serif',
-        fill: "#E2E8F0",
-        align: "center"
-      }
-    );
-    const mapLabels = (text) => text.replace(/L2/g, lbl.p1Primary).replace(/L1/g, lbl.p1Secondary).replace(/R2/g, lbl.p2Primary).replace(/R1/g, lbl.p2Secondary);
-    this.renderPlayerCard(ctx, {
-      ...this.p1Card,
-      title: "PLAYER 1  ·  LEFT HALF",
-      color: PALETTE.p1,
-      role: gameMeta ? gameMeta.p1Role : "Left Side of the Gamepad",
-      controls: gameMeta ? mapLabels(gameMeta.p1Controls) : `L-Stick Move · ${lbl.p1Primary} Grab · ${lbl.p1Secondary} Chop/Spread/Toss`,
-      keyboard: `KB: WASD · Shift/E (${lbl.p1Primary} Grab) · Q (${lbl.p1Secondary} Action) · 1 (Cheer)`,
-      stickX: p1.moveX,
-      stickY: p1.moveY,
-      primaryPressed: p1.primary.pressed,
-      secondaryPressed: p1.secondary.pressed,
-      stickDone: this.p1StickDone,
-      actionDone: this.p1ActionDone,
-      stickLabel: "Wiggle Left Stick (or WASD)",
-      actionLabel: `Press ${lbl.p1Primary} or ${lbl.p1Secondary} (or Shift / E / Q)`,
-      primaryName: lbl.p1Primary,
-      secondaryName: lbl.p1Secondary,
-      headerRightReserve: 0
-    });
-    this.renderPlayerCard(ctx, {
-      ...this.p2Card,
-      title: "PLAYER 2  ·  RIGHT HALF",
-      color: PALETTE.p2,
-      role: gameMeta ? gameMeta.p2Role : "Right Side of the Gamepad",
-      controls: gameMeta ? mapLabels(gameMeta.p2Controls) : `R-Stick Move · ${lbl.p2Primary} Grab · ${lbl.p2Secondary} Flip/Bell/Toss`,
-      keyboard: `KB: Arrows · Enter / / (${lbl.p2Primary} Grab) · O / . (${lbl.p2Secondary} Action) · 0 (Cheer)`,
-      stickX: p2.moveX,
-      stickY: p2.moveY,
-      primaryPressed: p2.primary.pressed,
-      secondaryPressed: p2.secondary.pressed,
-      stickDone: this.p2StickDone,
-      actionDone: this.p2ActionDone,
-      stickLabel: "Wiggle Right Stick (or Arrows)",
-      actionLabel: `Press ${lbl.p2Primary} or ${lbl.p2Secondary} (or Enter / / / O)`,
-      primaryName: lbl.p2Primary,
-      secondaryName: lbl.p2Secondary,
-      headerRightReserve: this.services.input.status.connected ? 228 : 0
-    });
-    if (this.services.input.status.connected) {
-      const calActive = this.calStep !== "idle";
-      drawRoundedRect(
-        ctx,
-        this.calibrateBtn.x,
-        this.calibrateBtn.y,
-        this.calibrateBtn.w,
-        this.calibrateBtn.h,
-        10,
-        calActive ? PALETTE.gold : this.calibrateBtnHover ? "rgba(255, 46, 126, 0.28)" : "rgba(255, 255, 255, 0.1)",
-        calActive ? PALETTE.gold : PALETTE.p2,
-        2
-      );
-      drawOutlinedText(
-        ctx,
-        calActive ? "CANCEL FIX" : this.calFlashTimer > 0 ? "SAVED!" : "FIX R-STICK",
-        this.calibrateBtn.x + this.calibrateBtn.w * 0.5,
-        this.calibrateBtn.y + this.calibrateBtn.h * 0.5 + 1,
-        {
-          font: '800 14px "Outfit", sans-serif',
-          fill: calActive ? "#08091A" : this.calFlashTimer > 0 ? PALETTE.emerald : "#FFFFFF",
-          stroke: calActive ? void 0 : "rgba(8, 10, 22, 0.85)",
-          strokeWidth: 3
-        }
-      );
-      if (calActive) {
-        const boxX = this.p2Card.x + 36;
-        const boxY = this.p2Card.y + 132;
-        const boxW = this.p2Card.w - 72;
-        const boxH = 136;
-        drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 18, "rgba(10, 14, 38, 0.98)", PALETTE.gold, 3);
-        const promptTitle = this.calStep === "push-right" ? "STEP 1 OF 2:  PUSH RIGHT STICK  →  RIGHT" : this.calWaitCenter ? "RELEASE STICK TO CENTER..." : "STEP 2 OF 2:  PUSH RIGHT STICK  ↓  DOWN";
-        this.drawFittedText(ctx, promptTitle, boxX + boxW * 0.5, boxY + 48, boxW - 40, {
-          font: '900 25px "Outfit", sans-serif',
-          fill: PALETTE.gold,
-          align: "center"
-        });
-        this.drawFittedText(
-          ctx,
-          "Hold the right stick all the way in that direction so we can map your controller!",
-          boxX + boxW * 0.5,
-          boxY + 94,
-          boxW - 44,
-          {
-            font: '600 16px "Plus Jakarta Sans", sans-serif',
-            fill: "#E2E8F0",
-            align: "center"
-          }
-        );
-      }
+  render(c){
+    const i=this.services.input,l=i.getButtonLabels(),touch=i.lastPointerWasTouch,active=this.calStep!=='idle';
+    begin(c,this.openAnim,'PAW PRACTICE');
+    button(c,1560,56,235,70,this.skipBtnHover);word(c,'DONE  ›',1678,91,31);
+    word(c,touch?'Share the screen. Each side controls one paw.':'Try both paws solo or share a '+(i.status.connected?'controller':'keyboard')+' with a friend!',960,164,28,cream);
+    for(let k=0;k<2;k++){
+      let x=104+k*888,p=k?i.p2:i.p1,col=k?pink:mint;
+      paper(c,x,204,824,426);
+      rect(c,x+22,222,452,67,22,col,ink);paw(c,x+72,254,k);
+      word(c,k?'P2   RIGHT PAW':'P1   LEFT PAW',x+270,256,33);
+      bindings(c,i,k,x+256,342,525,65);
+      let sx=x+127,sy=418;
+      dot(c,sx,sy,88,'#db9a72',ink,6);dot(c,sx,sy,76,ink);dot(c,sx,sy,63,'#6c3947');
+      sx+=p.moveX*37;sy+=p.moveY*37;
+      dot(c,sx,sy+8,43,'#a55c53',ink,5);dot(c,sx,sy,43,col,ink,5);paw(c,sx,sy,k);
+      if(!touch){
+        const ready=k?[this.p2StickDone,this.p2ActionDone]:[this.p1StickDone,this.p1ActionDone];
+        for(let j=0;j<2;j++){let cx=x+75+400*j;dot(c,cx,591,16,ready[j]?mint:'white',ink,4);if(ready[j])line(c,[cx-7,590,cx-2,596,cx+8,585]);word(c,ready[j]?(j?'Action ready':'Move ready'):(j?'Try grab or action':'Try moving'),cx+34,591,24,ink,292,'left')}
+      }else word(c,'Try the touch controls during your shift.',x+412,586,24);
     }
-    ctx.strokeStyle = "rgba(255,255,255,0.22)";
-    ctx.setLineDash([10, 10]);
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(LOGICAL_WIDTH * 0.5, this.p1Card.y + 18);
-    ctx.lineTo(LOGICAL_WIDTH * 0.5, this.p1Card.y + this.p1Card.h - 18);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    this.renderStationGuideStrip(ctx, lbl);
-    const progress = Math.min(1, this.holdStartTimer / 0.65);
-    const btnGrad = createLinearGrad(
-      ctx,
-      this.startBtn.x,
-      this.startBtn.y,
-      this.startBtn.x + this.startBtn.w,
-      this.startBtn.y,
-      [
-        { offset: 0, color: PALETTE.p1 },
-        { offset: 1, color: PALETTE.p2 }
-      ]
-    );
-    withGlow(ctx, allChecked ? PALETTE.emerald : PALETTE.p1, allChecked ? 28 : 14, () => {
-      drawRoundedRect(
-        ctx,
-        this.startBtn.x,
-        this.startBtn.y,
-        this.startBtn.w,
-        this.startBtn.h,
-        18,
-        allChecked ? PALETTE.emerald : this.startBtnHover ? "rgba(255,255,255,0.16)" : "rgba(20, 25, 58, 0.96)",
-        btnGrad,
-        3
-      );
-    });
-    if (progress > 0.01) {
-      drawRoundedRect(
-        ctx,
-        this.startBtn.x + 4,
-        this.startBtn.y + 4,
-        (this.startBtn.w - 8) * progress,
-        this.startBtn.h - 8,
-        14,
-        btnGrad
-      );
+    if(i.status.connected){
+      button(c,1560,215,216,56,active||this.calibrateBtnHover);word(c,active?'CANCEL':this.calFlashTimer>0?'SAVED!':'FIX R-STICK',1668,244,23);
+      if(active){rect(c,1020,307,764,284,26,ink);word(c,'RIGHT STICK',1402,390,31,cream);word(c,this.calWaitCenter?'Release to center':this.calStep==='push-right'?'1   Push fully right  →':'2   Push fully down  ↓',1402,464,46,gold)}
     }
-    const ctaText = progress > 0.01 ? `STARTING... ${Math.round(progress * 100)}%` : allChecked ? `EVERYONE READY! HOLD ${lbl.bothPrimary} OR PRESS SPACE TO START` : gameMeta ? `HOLD ${lbl.bothPrimary}  ·  OR PRESS SPACE TO START ${gameMeta.title}` : `HOLD ${lbl.bothPrimary}  ·  OR PRESS SPACE TO CONTINUE`;
-    this.drawFittedText(
-      ctx,
-      ctaText,
-      LOGICAL_WIDTH * 0.5,
-      this.startBtn.y + this.startBtn.h * 0.5 + 1,
-      this.startBtn.w - 48,
-      {
-        font: '900 20px "Outfit", sans-serif',
-        fill: allChecked ? "#071214" : "#FFFFFF",
-        stroke: allChecked ? void 0 : "rgba(8, 10, 22, 0.92)",
-        strokeWidth: 4,
-        align: "center"
-      }
-    );
-    this.drawFittedText(
-      ctx,
-      "[P] Pause   ·   [M] Mute   ·   [ESC] Back   ·   Tip: Sit elbow-to-elbow and share one gamepad or keyboard!",
-      LOGICAL_WIDTH * 0.5,
-      966,
-      1712,
-      {
-        font: '600 16px "Plus Jakarta Sans", sans-serif',
-        fill: "#CBD5E1",
-        align: "center"
-      }
-    );
-    ctx.restore();
-  }
-  renderStationGuideStrip(ctx, lbl) {
-    const { x, y, w, h } = this.guideRow;
-    drawRoundedRect(ctx, x, y, w, h, 20, "rgba(14, 18, 42, 0.96)", "rgba(255, 209, 102, 0.35)", 2);
-    this.drawFittedText(
-      ctx,
-      "KITCHEN STATIONS & CO-OP MOVES",
-      x + 28,
-      y + 24,
-      620,
-      {
-        font: '900 15px "Outfit", sans-serif',
-        fill: PALETTE.gold,
-        align: "left"
-      }
-    );
-    this.drawFittedText(
-      ctx,
-      `Press [P] to pause your shift`,
-      x + w - 28,
-      y + 24,
-      540,
-      {
-        font: '800 14px "JetBrains Mono", monospace',
-        fill: "#A7F3D0",
-        align: "right"
-      }
-    );
-    const stations = [
-      {
-        title: "CHOP BOARD",
-        accent: "#38BDF8",
-        line1: "Set whole veggie on board",
-        line2: `Tap ${lbl.p1Secondary} / Q or ${lbl.p2Secondary} / O to slice`
-      },
-      {
-        title: "DEEP FRYER",
-        accent: "#F59E0B",
-        line1: "Drop raw fries into hot oil",
-        line2: "Grab golden fries when done"
-      },
-      {
-        title: "SPREADS BAR",
-        accent: "#EF4444",
-        line1: "Grab Ketchup / Mayo / Mustard",
-        line2: `Tap ${lbl.p1Secondary} / ${lbl.p2Secondary} or drop on plate`
-      },
-      {
-        title: "COLD DRINKS",
-        accent: "#EC4899",
-        line1: `Press ${lbl.p1Primary}/${lbl.p2Primary} or ${lbl.p1Secondary}/${lbl.p2Secondary} at tap`,
-        line2: "Grab poured cup to serve belt"
-      },
-      {
-        title: "ALLEY-OOP",
-        accent: PALETTE.emerald,
-        line1: `Tap ${lbl.p1Secondary} / ${lbl.p2Secondary} while holding to toss`,
-        line2: `Partner holds ${lbl.p1Primary} / ${lbl.p2Primary} to catch!`
-      }
-    ];
-    const padX = 24;
-    const gap = 14;
-    const cardW = (w - padX * 2 - gap * (stations.length - 1)) / stations.length;
-    const cardY = y + 44;
-    const cardH = h - 58;
-    stations.forEach((st, idx) => {
-      const cx = x + padX + idx * (cardW + gap);
-      drawRoundedRect(ctx, cx, cardY, cardW, cardH, 13, "rgba(255, 255, 255, 0.06)", st.accent, 1.8);
-      this.drawFittedText(ctx, st.title, cx + 14, cardY + 22, cardW - 28, {
-        font: '900 15px "Outfit", sans-serif',
-        fill: st.accent,
-        align: "left"
-      });
-      this.drawFittedText(ctx, st.line1, cx + 14, cardY + 50, cardW - 28, {
-        font: '700 14px "Plus Jakarta Sans", sans-serif',
-        fill: "#F8FAFC",
-        align: "left"
-      });
-      this.drawFittedText(ctx, st.line2, cx + 14, cardY + 74, cardW - 28, {
-        font: '600 13.5px "Plus Jakarta Sans", sans-serif',
-        fill: "#CBD5E1",
-        align: "left"
-      });
-    });
-  }
-  renderPlayerCard(ctx, opts) {
-    const { x, y, w, h, color } = opts;
-    drawRoundedRect(ctx, x, y, w, h, 24, "rgba(13, 18, 42, 0.96)", color, 2.5);
-    const headerMaxW = w - 72 - opts.headerRightReserve;
-    this.drawFittedText(ctx, opts.title, x + 34, y + 40, headerMaxW, {
-      font: '900 28px "Outfit", sans-serif',
-      fill: color,
-      stroke: "rgba(8, 10, 22, 0.9)",
-      strokeWidth: 4,
-      align: "left"
-    });
-    this.drawFittedText(ctx, opts.role, x + 34, y + 78, w - 68, {
-      font: '700 19px "Plus Jakarta Sans", sans-serif',
-      fill: "#F8FAFC",
-      align: "left"
-    });
-    this.drawFittedText(ctx, opts.controls, x + 34, y + 108, w - 68, {
-      font: '600 16px "Plus Jakarta Sans", sans-serif',
-      fill: "#CBD5E1",
-      align: "left"
-    });
-    const vizY = y + 188;
-    const sx = x + 138;
-    ctx.fillStyle = "#090C20";
-    ctx.strokeStyle = opts.stickDone ? PALETTE.emerald : color;
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.arc(sx, vizY, 48, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    const tipX = sx + opts.stickX * 30;
-    const tipY = vizY + opts.stickY * 30;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(tipX, tipY, 21, 0, Math.PI * 2);
-    ctx.fill();
-    const bx = x + 252;
-    const bw = w - 286;
-    drawRoundedRect(
-      ctx,
-      bx,
-      vizY - 46,
-      bw,
-      42,
-      12,
-      opts.primaryPressed ? color : "rgba(255,255,255,0.08)",
-      color,
-      2
-    );
-    this.drawFittedText(ctx, `${opts.primaryName}  ·  GRAB / CATCH / POUR`, bx + bw * 0.5, vizY - 24, bw - 24, {
-      font: '800 16px "JetBrains Mono", monospace',
-      fill: opts.primaryPressed ? "#08091A" : "#F8FAFC",
-      align: "center"
-    });
-    drawRoundedRect(
-      ctx,
-      bx,
-      vizY + 8,
-      bw,
-      42,
-      12,
-      opts.secondaryPressed ? color : "rgba(255,255,255,0.08)",
-      color,
-      2
-    );
-    this.drawFittedText(ctx, `${opts.secondaryName}  ·  ACTION / CHOP / TOSS`, bx + bw * 0.5, vizY + 30, bw - 24, {
-      font: '800 16px "JetBrains Mono", monospace',
-      fill: opts.secondaryPressed ? "#08091A" : "#F8FAFC",
-      align: "center"
-    });
-    this.renderCheckRow(ctx, x + 34, y + 266, w - 68, opts.stickLabel, opts.stickDone, color);
-    this.renderCheckRow(ctx, x + 34, y + 332, w - 68, opts.actionLabel, opts.actionDone, color);
-    this.drawFittedText(ctx, opts.keyboard, x + 34, y + 412, w - 68, {
-      font: '700 15px "JetBrains Mono", monospace',
-      fill: "#CBD5E1",
-      align: "left"
-    });
-  }
-  renderCheckRow(ctx, x, y, w, label, done, color) {
-    drawRoundedRect(
-      ctx,
-      x,
-      y,
-      w,
-      52,
-      14,
-      done ? "rgba(34, 229, 138, 0.16)" : "rgba(255, 255, 255, 0.06)",
-      done ? PALETTE.emerald : "rgba(255, 255, 255, 0.18)",
-      2
-    );
-    const cx = x + 30;
-    const cy = y + 26;
-    ctx.fillStyle = done ? PALETTE.emerald : "transparent";
-    ctx.strokeStyle = done ? PALETTE.emerald : color;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 13, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    if (done) {
-      ctx.strokeStyle = "#071214";
-      ctx.lineWidth = 3.5;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      ctx.moveTo(cx - 5, cy);
-      ctx.lineTo(cx - 1, cy + 4);
-      ctx.lineTo(cx + 6, cy - 5);
-      ctx.stroke();
-    }
-    this.drawFittedText(ctx, label, x + 58, cy + 1, w - 164, {
-      font: '700 18px "Plus Jakarta Sans", sans-serif',
-      fill: done ? PALETTE.emerald : "#F8FAFC",
-      align: "left"
-    });
-    ctx.fillStyle = done ? PALETTE.emerald : "#CBD5E1";
-    ctx.font = '800 14px "JetBrains Mono", monospace';
-    ctx.textAlign = "right";
-    ctx.textBaseline = "middle";
-    ctx.fillText(done ? "READY!" : "TRY IT", x + w - 22, cy + 1);
-  }
-  drawFittedText(ctx, text, x, y, maxWidth, opts) {
-    ctx.save();
-    ctx.font = opts.font;
-    ctx.textAlign = opts.align ?? "center";
-    ctx.textBaseline = "middle";
-    ctx.lineJoin = "round";
-    let fitted = text;
-    if (maxWidth > 0 && ctx.measureText(fitted).width > maxWidth) {
-      const match = /^(\d+\s+)(\d+(?:\.\d+)?)(px\s+.+)$/.exec(opts.font);
-      if (match) {
-        const baseSize = Number(match[2]);
-        const minSize = Math.max(11, Math.round(baseSize * 0.78));
-        for (let s = baseSize - 1; s >= minSize; s--) {
-          ctx.font = `${match[1]}${s}${match[3]}`;
-          if (ctx.measureText(fitted).width <= maxWidth) break;
-        }
-      }
-      if (ctx.measureText(fitted).width > maxWidth) {
-        while (fitted.length > 4 && ctx.measureText(`${fitted}…`).width > maxWidth) {
-          fitted = fitted.slice(0, -1);
-        }
-        fitted = `${fitted.trimEnd()}…`;
-      }
-    }
-    if (opts.stroke) {
-      ctx.strokeStyle = opts.stroke;
-      ctx.lineWidth = opts.strokeWidth ?? 4;
-      ctx.strokeText(fitted, x, y);
-    }
-    ctx.fillStyle = opts.fill;
-    ctx.fillText(fitted, x, y);
-    ctx.restore();
+    guide(c,i,679);
+    button(c,540,856,840,94,true);
+    const f=Math.min(1,this.holdStartTimer/.65);
+    if(f>0)rect(c,555,931,810*f,10,5,ink);
+    icon(c,0,650,903,this.startBtnHover?1.35:1);
+    word(c,f?'READY   '+Math.round(f*100)+'%':touch?'CONTINUE':'SPACE   •   CONTINUE',1000,903,43,ink,602);
+    if(!touch)word(c,`Or hold ${l.bothPrimary} together      •      ESC   Back      •      M   Mute      •      P   Pause in game`,960,1007,24,cream);
+    c.restore();
   }
 }
-export {
-  TutorialOverlay
-};
+import {begin,button,word,ink,cream,pink,mint,gold,paper,paw,rect,dot,line,bindings,guide,icon} from './PauseOverlay.js';
+export {TutorialOverlay};
