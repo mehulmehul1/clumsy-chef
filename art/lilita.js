@@ -9,5 +9,5 @@ export function title(c,t,x,y,s,w,col=dark,shadow=0){
  if(!colors[col]){let r=new OffscreenCanvas(1440,1140),a=r.getContext('2d');a.drawImage(font,0,0);a.globalCompositeOperation='source-in';a.fillStyle=col;a.fillRect(0,0,r.width,r.height);colors[col]=r}
  const indices=Array.from(t,a=>Math.min(94,Math.max(0,a.charCodeAt(0)-32))),len=indices.reduce((n,i)=>n+widths[i]+1,0),k=s/92;
  c.translate(x,y);c.scale(Math.min(k,w/Math.max(1,len)),k);c.translate(-len/2,0);if(shadow){c.shadowColor='#340c21a6';c.shadowOffsetY=shadow;c.shadowBlur=shadow*.5}
- for(let i of indices){if(i)c.drawImage(colors[col],i%12*120,Math.floor(i/12)*142,120,142,-8,-68,120,142);c.translate(widths[i]+1,0)}c.restore()
+ for(let i of indices){if(i)c.drawImage(colors[col],i%12*120+2,Math.floor(i/12)*142+4,116,134,-6,-64,116,134);c.translate(widths[i]+1,0)}c.restore()
 }
