@@ -1,0 +1,71 @@
+# what spawn bring laid for this game: each place's space and its view as the game had it, the files a next run replaces, and what it did not lay, with why
+game: "Two Hands, One Clumsy Chef — Split-Controller Co-Op Bistro"
+engine: three.js r187
+scale: "1 unit = 1 m"
+places:
+  sceneManager3d.yml:
+    space: 1
+    camera: 0
+    at: [0, 0, 12]
+    size: [14.2222, 8, 1000]
+files:
+  - art/plane.js
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/assets.yaml
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/pieces.yaml
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/core/AudioEngine.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/core/CommandBuffer.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/core/InputManager.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/core/JuiceEngine.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/core/RenderUtils.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/core/input/InputTypes.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/core/input/TouchSplitProvider.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/games/ClumsyChef.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/games/ClumsyChefLevels.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/games/IGame.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/main.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/net/NetProtocol.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/net/NetSnapshotSync.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/net/QrMatrix.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/net/WebRtcNetProvider.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/render3d/AnimationPrinciples.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/render3d/FoodFaceShader.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/render3d/FoodMeshFactory.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/render3d/IconAtlas3D.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/render3d/KitchenSetBuilder.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/render3d/LightingController.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/render3d/LilliputThief.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/render3d/RatChefRig.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/render3d/Render3DTypes.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/render3d/SceneManager3D.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/render3d/ToonShaders.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/render3d/Vfx3D.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/ui/PauseOverlay.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/ui/TouchOverlay.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/ui/TutorialOverlay.ts
+  - bring/two-hands-one-clumsy-chef-split-controller-co-op/source/src/viewer.ts
+  - data/clumsyChef.js
+  - data/clumsyChefLevels.js
+  - data/iGame.js
+  - data/iconAtlas3d.js
+  - data/inputManager.js
+  - data/metadata.js
+  - data/netProtocol.js
+  - data/netSnapshotSync.js
+  - data/pauseOverlay.js
+  - data/qrMatrix.js
+  - data/render3dTypes.js
+  - data/renderUtils.js
+  - data/sceneManager3d.js
+  - light.js
+  - page.yml
+  - sceneManager3d.yml
+  - sky.js
+  - ui.js
+  - view.js
+"not laid":
+  - what: "460 calls in src/render3d/KitchenSetBuilder.ts, src/render3d/FoodFaceShader.ts, src/render3d/FoodMeshFactory.ts, src/render3d/RatChefRig.ts and 3 more"
+    why: "not laid: a mesh the code adds to an object it makes (not to a scene): part of that object, which its code builds"
+  - what: "4 code files (vite.config.ts, workers/signaling/src/index.ts, scripts/verify-command-buffer.ts, scripts/verify-net-snapshot-sync.ts)"
+    why: "not the game's code: tools, tests, configs, a build beside its source, or a file no page of the game loads; not in the code map"
+  - what: index.html main-1
+    why: "its own markup and styles are in the source: a box here holds its words and no markup"

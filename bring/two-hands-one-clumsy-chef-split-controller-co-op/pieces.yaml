@@ -1,0 +1,251 @@
+# Two Hands, One Clumsy Chef — Split-Controller Co-Op Bistro, from three.js r187: the game's code, unit by unit, as the source has it.
+game: "Two Hands, One Clumsy Chef — Split-Controller Co-Op Bistro"
+engine: three.js r187
+source: "/tmp/clumsy-chef"
+kept: "bring/two-hands-one-clumsy-chef-split-controller-co-op/source/, each file at its path; a .js, .mjs, .yml, .yaml or .json has .txt after its name there, so the world reads none of it"
+scale: "1 unit = 1 m"
+start: sceneManager3d.yml
+assets: bring/two-hands-one-clumsy-chef-split-controller-co-op/assets.yaml
+pieces:
+  - id: audio-engine
+    code: [src/core/AudioEngine.ts]
+    lines: 1360
+    uses:
+      clips: [ding, uiMove]
+  - id: command-buffer
+    code: [src/core/CommandBuffer.ts]
+    lines: 362
+    says: "First-principles Command Pattern & Bounded Input Buffer."
+  - id: input-types
+    code: [src/core/input/InputTypes.ts]
+    lines: 174
+    gives:
+      calls: ["applyRadialDeadzone(x,y,deadzone)", "createEmptySample()"]
+  - {id: touch-split-provider, code: [src/core/input/TouchSplitProvider.ts], lines: 573}
+  - id: input-manager
+    code: [src/core/InputManager.ts]
+    lines: 1501
+    uses:
+      inputs: [gamepad, keyboard, pointer contextmenu, pointer pointerdown, pointer pointermove, pointer pointerup]
+      signals: [gamepadconnected, gamepaddisconnected, pointercancel, pointerleave]
+  - {id: juice-engine, code: [src/core/JuiceEngine.ts], lines: 717}
+  - id: render-utils
+    code: [src/core/RenderUtils.ts]
+    lines: 416
+    gives:
+      state: [LOGICAL_HEIGHT, LOGICAL_WIDTH, PALETTE]
+      calls:
+        - "createLinearGrad(ctx,x0,y0,x1,y1,stops)"
+        - "createRadialGrad(ctx,x0,y0,r0,x1,y1,r1,stops)"
+        - "drawAdditiveGlow(ctx,x,y,radius,color,alpha)"
+        - "drawIKArm(ctx,rootX,rootY,ik,style)"
+        - "drawOutlinedText(ctx,text,x,y,opts)"
+        - "drawRoundedRect(ctx,x,y,w,h,radius,fill,stroke,lineWidth)"
+        - "drawSynthGrid(ctx,x,y,width,height,time,horizonRatio,lineColor,glowColor)"
+        - "pathRoundedRect(ctx,x,y,w,h,radius)"
+        - "pointInRect(px,py,x,y,w,h)"
+        - "solveTwoBoneIK(rootX,rootY,targetX,targetY,len1,len2,bendDirection)"
+        - "withGlow(ctx,color,blur,drawFn)"
+  - id: clumsy-chef
+    code: [src/games/ClumsyChef.ts]
+    lines: 11114
+    uses:
+      clips:
+        - airhorn
+        - buzz
+        - coin
+        - dash
+        - ding
+        - explosion
+        - hitHeavy
+        - hitLight
+        - sizzle
+        - slap
+        - uiConfirm
+        - uiMove
+        - victoryFanfare
+      calls: [CHEF_HATS.find, CHEF_HATS.some, CHEF_LEVELS.filter, CHEF_LEVELS.find, RAT_EMOTES.find]
+  - id: clumsy-chef-levels
+    code: [src/games/ClumsyChefLevels.ts]
+    lines: 1274
+    says: "============================================================================"
+    gives:
+      state: [CHEF_CHAPTERS, CHEF_HATS, CHEF_LEVELS, CHEF_UPGRADES, DRINK_FLAVOR_META]
+      calls:
+        - "buildEndlessWaveConfig(shiftNum,mode)"
+        - "createDefaultCareerProgress()"
+        - "generateOrderForLevel(config,spawnIndex,isVip,rng)"
+        - "getBinUnlockLevel(kind)"
+        - "getChapterStars(progress,chapter)"
+        - "getDailySeedInt(dateKey)"
+        - "getDailySeedKey(date)"
+        - "getLevelConfig(level)"
+        - "getSauceUnlockLevel(kind)"
+        - "getTotalCareerStars(progress)"
+        - "getTotalLegendStars(progress)"
+        - "getUnlockedHats(progress)"
+        - "loadCareerProgress()"
+        - "mulberry32(seed)"
+        - "recordEndlessRunResult(progress,mode,shiftReached,totalScore,telemetry)"
+        - "recordLevelResult(progress,level,stars,score,passed,telemetry)"
+        - "rollUpgradeChoices(currentStacks,rng)"
+        - "saveCareerProgress(progress)"
+  - id: i-game
+    code: [src/games/IGame.ts]
+    lines: 57
+    gives:
+      state: [CLUMSY_CHEF_META, GAME_CATALOG]
+  - {id: clumsy-chef-app, code: [src/main.ts], lines: 336}
+  - id: net-protocol
+    code: [src/net/NetProtocol.ts]
+    lines: 146
+    gives:
+      state: [NET_HAND_PACKET_BYTES, RAT_EMOTES]
+      calls: ["decodeNetHandInput(buf)", "encodeNetHandInput(input,leftStickSteerOverride,handRole)"]
+  - id: net-snapshot-sync
+    code: [src/net/NetSnapshotSync.ts]
+    lines: 113
+    says: Pure reconciliation helpers used by the online guest client to fold an
+    gives:
+      calls:
+        - "clamp01(value)"
+        - "isChefScreenId(value)"
+        - "isGuestPlayableScreen(value)"
+        - "reconcileById(list,snapshot,apply,create)"
+  - id: qr-matrix
+    code: [src/net/QrMatrix.ts]
+    lines: 205
+    says: "Compact ISO/IEC 18004 QR Code Generator (Version 3 / 4 Byte Mode with Reed-Solomon ECC)"
+    gives:
+      calls: ["drawQrCanvas(ctx,text,x,y,sizePx)", "generateQrMatrix(text)"]
+  - id: web-rtc-net-provider
+    code: [src/net/WebRtcNetProvider.ts]
+    lines: 390
+    gives:
+      calls: ["generateRoomCode()"]
+  - {id: animation-principles, code: [src/render3d/AnimationPrinciples.ts], lines: 110}
+  - {id: pose-timer, code: [src/render3d/AnimationPrinciples.ts], lines: 0}
+  - {id: spring-1d, code: [src/render3d/AnimationPrinciples.ts], lines: 0}
+  - {id: spring-3d, code: [src/render3d/AnimationPrinciples.ts], lines: 0}
+  - {id: squash-volume, code: [src/render3d/AnimationPrinciples.ts], lines: 0}
+  - id: food-face-shader
+    code: [src/render3d/FoodFaceShader.ts]
+    lines: 547
+    gives:
+      calls:
+        - "applyFoodFaceToMesh(mesh,emotion,options)"
+        - "clearFoodFaceCache()"
+        - "createFoodFaceDecal(emotion,size,orientation)"
+        - "createFoodFaceMaterial(emotion,options)"
+        - "generateFoodFaceCanvas(emotion,options)"
+        - "getFoodFaceTexture(emotion,options)"
+        - "updateFoodFace(mesh,emotion)"
+  - {id: food-mesh-factory, code: [src/render3d/FoodMeshFactory.ts], lines: 1463}
+  - id: icon-atlas-3d
+    code: [src/render3d/IconAtlas3D.ts]
+    lines: 346
+    uses:
+      nodes: [camera ortho fov -4]
+  - {id: kitchen-set-builder, code: [src/render3d/KitchenSetBuilder.ts], lines: 1762}
+  - id: lighting-controller
+    code: [src/render3d/LightingController.ts]
+    lines: 126
+    uses:
+      calls: [uKeyLightDir.value, uShadowTint.value, uSunTint.value]
+  - {id: lilliput-thief, code: [src/render3d/LilliputThief.ts], lines: 752}
+  - {id: impact-starburst, code: [src/render3d/LilliputThief.ts], lines: 0}
+  - {id: render-3d-lilliput-thief, code: [src/render3d/LilliputThief.ts], lines: 0}
+  - {id: rat-chef-rig, code: [src/render3d/RatChefRig.ts], lines: 1359}
+  - {id: chef-two-bone-arm, code: [src/render3d/RatChefRig.ts], lines: 0}
+  - {id: paw-digit, code: [src/render3d/RatChefRig.ts], lines: 0}
+  - {id: render-3d-rat-chef-rig, code: [src/render3d/RatChefRig.ts], lines: 0}
+  - {id: rat-paw, code: [src/render3d/RatChefRig.ts], lines: 0}
+  - id: render-3d-types
+    code: [src/render3d/Render3DTypes.ts]
+    lines: 377
+    gives:
+      state: [BURGER_PROP_SCALE, HEIGHT_SCALE, LOGICAL_HEIGHT, LOGICAL_WIDTH, TOON_PALETTE, WORLD_SCALE]
+      calls:
+        - "getItemHeight(kind)"
+        - "getItemVisualScale(kind)"
+        - "getPlateStackHeight(layers)"
+        - "getPropHoldProfile(kind)"
+        - "getStationSurfaceY(px,py)"
+        - "logicalToWorld(lx,ly,lz,out)"
+        - "toWorldX(x)"
+        - "toWorldY(z,baseElevation)"
+        - "toWorldZ(y)"
+  - id: scene-manager-3d
+    code: [src/render3d/SceneManager3D.ts]
+    lines: 323
+    on: [sceneManager3d.yml]
+    uses:
+      nodes: [camera ortho fov 0, camera perspective fov 29]
+  - id: toon-shaders
+    code: [src/render3d/ToonShaders.ts]
+    lines: 756
+    gives:
+      state:
+        - uFeverAmount
+        - uFirePulse
+        - uFryerLightPos
+        - uGrillGlow
+        - uGrillLightPos
+        - uKeyLightDir
+        - uPassLightPos
+        - uShadowTint
+        - uSunTint
+        - uZenAmount
+      calls:
+        - "attachOutline(mesh,thickness,col,boil)"
+        - "createBubblingOilShader()"
+        - "createCheeseShader(meltProgress)"
+        - "createContactAoMaterial(opacity)"
+        - "createConveyorBeltShader()"
+        - "createFlameShader()"
+        - "createFloorTileMaterial(tileTex)"
+        - "createGhibliToonMaterial(opts)"
+        - "createHighlightMaterial(col,opacity)"
+        - "createInkOutlineMaterial(thickness,col,opacity,boil)"
+        - "createOliveOilSlickMaterial()"
+        - "createOutlineMaterial(col,opacity)"
+        - "createOutlineMesh(mesh,thickness,col,boil)"
+        - "createPattyShader(cookProgress,burnProgress)"
+        - "createSizzleRingMaterial()"
+        - "createSteamRibbonMaterial(tint)"
+        - "createToonMaterial(baseColor,options)"
+        - "getContactAoTexture()"
+        - "updateBubblingOilShader(_material,_timeVal)"
+        - "updateCheeseShader(material,meltProgress,_timeVal)"
+        - "updateFlameShader(_material,_timeVal)"
+        - "updatePattyShader(material,cookProgress,burnProgress,_timeVal)"
+  - {id: vfx-3d, code: [src/render3d/Vfx3D.ts], lines: 1728}
+  - {id: alley-oop-pool, code: [src/render3d/Vfx3D.ts], lines: 0}
+  - {id: colored-glob-pool, code: [src/render3d/Vfx3D.ts], lines: 0}
+  - {id: confetti-pool, code: [src/render3d/Vfx3D.ts], lines: 0}
+  - {id: expanding-ring-pool, code: [src/render3d/Vfx3D.ts], lines: 0}
+  - {id: foam-pool, code: [src/render3d/Vfx3D.ts], lines: 0}
+  - {id: grease-pool, code: [src/render3d/Vfx3D.ts], lines: 0}
+  - {id: hand-slap-pool, code: [src/render3d/Vfx3D.ts], lines: 0}
+  - {id: sizzle-bubble-pool, code: [src/render3d/Vfx3D.ts], lines: 0}
+  - {id: slash-arc-pool, code: [src/render3d/Vfx3D.ts], lines: 0}
+  - {id: steam-pool, code: [src/render3d/Vfx3D.ts], lines: 0}
+  - {id: vfx-3d-manager, code: [src/render3d/Vfx3D.ts], lines: 0}
+  - id: pause-overlay
+    code: [src/ui/PauseOverlay.ts]
+    lines: 667
+    uses:
+      clips: [uiConfirm, uiMove]
+  - {id: touch-overlay-renderer, code: [src/ui/TouchOverlay.ts], lines: 125}
+  - id: tutorial-overlay
+    code: [src/ui/TutorialOverlay.ts]
+    lines: 860
+    uses:
+      clips: [airhorn, coin, ding, uiConfirm, uiMove]
+  - id: asset-viewer-app
+    code: [src/viewer.ts]
+    lines: 1198
+    uses:
+      signals: [change, input]
+      inputs: [BracketLeft, BracketRight, Space, keyboard, pointer click, r, w]
+      nodes: [camera perspective fov 40]
