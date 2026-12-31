@@ -388,7 +388,7 @@ export function sync(game,dt){
  const front=['home','career_map','online_lobby','qr_controller'].includes(game.screen)
  const bins=front?null:game.currentLevel?.bins
  const heat=game.fireLevel>0?1.85:game.feverActive?1.45:.85+(front?.55:(game.grillHeatGlow||.35))*.6
- parts[8].color=[heat*.5,0,0]
+ parts[8].color=[Math.min(1,heat*.5),0,0]
  for(let i=0;i<6;i++)put(i+10,!bins||bins.includes(kinds[i])?i+10:9,-8.01,.24,binsZ(i))
  const drink=game.drinkMachine
  if(drink?.filling){

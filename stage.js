@@ -1,3 +1,4 @@
+import {sync as paws} from "./paws.js"
 import {sync as galley} from "./galley.js"
 import {sync as platter} from "./platter.js"
 import {getStationSurfaceY} from './bistro/render3d/Render3DTypes.js'
@@ -16,7 +17,7 @@ export const scene={vfx,mobile:false,get zoom(){return this.mobile?1.06:1},
  projectToScreen(x,y,z){const k=F/(D*this.zoom-s*y-c*(z-.15));return {x:960+k*x,y:540+k*(s*(z-.15)-c*y)}},
  screenToCounterLogical(x,y,h){let q=(y-540)/F,k=(s*D*this.zoom-h)/(s+q*c);return {x:960+(x-960)*k/F*100,y:555+100*(c*D*this.zoom+k*(s*q-c))}},
  drawUiIcon3D(){return false},updateScene(dt,state){this.kitchen=state},getHudContext(){return this.ctx},
- sync(g,dt){this.dt=dt;galley(g,dt);platter(g,dt);},
+ sync(g,dt){this.dt=dt;paws(g,dt);galley(g,dt);platter(g,dt);},
  garnish(g){let ctx=this.ctx;if(g.screen!=='playing')return;ctx.save();if(g.oilTimer>0)g.renderOliveOilSlick(ctx);if(g.fireLevel>0)g.renderGrillFire(ctx);if(g.highFiveActive)g.renderHighFiveZone(ctx);g.renderFoamPuffs(ctx);g.renderSlapBursts(ctx);
  for(let it of g.items){if(it.heldBy)continue;let p=this.projectToScreen((it.x-960)*.01,getStationSurfaceY(it.x,it.y)+.34,(it.y-540)*.01);if(it.cookProgress>0&&it.cookProgress<1)g.drawProgressRing(ctx,p.x,p.y-40,it.cookProgress,'#ffb335','#42f598');else if(it.burnProgress>0)g.drawProgressRing(ctx,p.x,p.y-40,it.burnProgress,'#faba27','#ff452b')}
  const dt=Math.min(.06,this.dt);for(let i=sparks.length-1;i>=0;i--){let a=sparks[i];a.t+=dt;if(a.t>a.end){sparks.splice(i,1);continue}let f=a.t/a.end;let p=this.projectToScreen(a.x+a.dx*a.t,a.y+a.dy*a.t-(a.style==='steam'?0:2*a.t*a.t),a.z+a.dz*a.t);ctx.save();ctx.translate(p.x,p.y);ctx.globalAlpha=1-f;ctx.fillStyle=a.tone;let r=a.r;
