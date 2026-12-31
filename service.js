@@ -1,3 +1,4 @@
+import {showcase} from './showcase.js'
 import {homeLayout} from "./diner.js"
 import {ClumsyChef} from './bistro/games/ClumsyChef.js'
 import {CLUMSY_CHEF_META} from './bistro/games/IGame.js'
@@ -20,7 +21,7 @@ var<uniform> menuData:vec4f;
 fn post(c:vec3f,uv:vec2f)->vec3f{
  let aspect=camera.resolution.x/camera.resolution.y;
  let p=(uv-.5)*max(vec2f(1.),vec2f(aspect*.5625,1.777778/aspect))+.5;
- if(menuData.x>0.){let h=orderSlip(uv);return mix(c*vec3f(.66,.56,.51),h.rgb,h.a);}
+ if(menuData.x>0.){let h=orderSlip(uv);return mix(c,h.rgb,h.a);}
  let margin=max(abs(p.x-.5),abs(p.y-.5))-.5;
  if(margin>0.){
  let cloth=floor(p*vec2f(80.,45.));let grain=sin((p.x+p.y)*4400.)*.001;
@@ -49,6 +50,12 @@ function updateGame(g,m,dt){const {input:i,audio:a,juice:j}=m;g.net.before(i,g);
 export function step(dt){if(!me)return;if(!instance){let t,b;for(let o of having('team','player'))if(o.player===me)t=o;for(let o of having('account'))b=o;if(!t||!b)return;setup(t,b)}
  const g=instance,m=machine;dt=Math.min(.05,dt);let screen=g.screen,n=g.dishesServed;updateGame(g,m,dt);m.input.setTouchMenusActive(m.state!=='game'||g.screen!=='playing');g.net.broadcast(g,dt,m.state!=='game');scene.mobile=m.input.touch.touchDetected;
  if(screen==='playing'&&g.screen==='level_complete')page.moment('Dinner rush · '+g.score+' points',10,6);else if(n===0&&g.dishesServed>0)page.moment('First order up!',10,4)
- let home=full(g)&&m.state==="game";for(let t of having('view')){t.camera=2*Math.atan(Math.tan(29*Math.PI/360)*(home?1:Math.max(1,16*canvas.height/(9*canvas.width))));t.rotation.x=-Math.atan2(20.847,6.374);t.at.y=20.847*scene.zoom;t.at.z=.15+6.374*scene.zoom}
+ let home=full(g)&&m.state==="game";for(let t of having('view')){if(showcase(t,g,home?g.screen:''))continue;t.at.space=1;t.at.x=0;t.camera=2*Math.atan(Math.tan(29*Math.PI/360)*(home?1:Math.max(1,16*canvas.height/(9*canvas.width))));t.rotation.x=-Math.atan2(20.847,6.374);t.at.y=20.847*scene.zoom;t.at.z=.15+6.374*scene.zoom}
 }
-on('frame',(now,dt)=>{if(!instance)return;let g=instance,m=machine,j=m.juice;let homepage=full(g)&&m.state==="game"?1:0;if(menuData[0]!==homepage){menuData[0]=homepage;gpu.writeBuffer(menuData)}ctx.save();ctx.clearRect(0,0,1920,1080);scene.ctx=ctx;g.services.scene3d=scene;g.services.renderMode="3D";scene.sync(g,dt);g.render(ctx);if(m.state!=='tutorial'){j.renderParticles(ctx);j.renderFloatingTexts(ctx)}j.renderScreenFlash(ctx,1920,1080);if(m.state==='game')m.touch.render(ctx,m.input.getTouchOverlayState());if(m.state==='paused')m.pause.render(ctx,CLUMSY_CHEF_META);if(m.state==='tutorial')m.tutorial.render(ctx,CLUMSY_CHEF_META);g.net.note(ctx);ctx.restore();gpu.writeTexture(picture)})
+let lastUI='',lastDraw=-1
+on('frame',(now,dt)=>{if(!instance)return;let g=instance,m=machine,j=m.juice;let homepage=full(g)&&m.state==="game"?1:0;if(homepage&&(g.screen==='home'||g.screen==='career_map')){
+ const id=[g.screen,g.selectedLevel,g.focus,g.career.equippedHat,g.career.cozyAssist,m.audio.isMuted,canvas.width,canvas.height,pointer.x,pointer.y,pointer.down].join('/')
+ if(lastUI===id&&now-lastDraw<(g.screen==='home'?.04:.1))return
+ lastUI=id;lastDraw=now
+ }else lastUI=''
+ if(menuData[0]!==homepage){menuData[0]=homepage;gpu.writeBuffer(menuData)}ctx.save();ctx.clearRect(0,0,1920,1080);scene.ctx=ctx;g.services.scene3d=scene;g.services.renderMode="3D";if(!lastUI)scene.sync(g,dt);g.render(ctx);if(m.state!=='tutorial'){j.renderParticles(ctx);j.renderFloatingTexts(ctx)}j.renderScreenFlash(ctx,1920,1080);if(m.state==='game')m.touch.render(ctx,m.input.getTouchOverlayState());if(m.state==='paused')m.pause.render(ctx,CLUMSY_CHEF_META);if(m.state==='tutorial')m.tutorial.render(ctx,CLUMSY_CHEF_META);g.net.note(ctx);ctx.restore();gpu.writeTexture(picture)})
