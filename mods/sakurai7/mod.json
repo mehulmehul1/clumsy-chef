@@ -1,0 +1,14 @@
+{
+  "name": "sakurai7",
+  "displayName": "Sakurai Skills 7",
+  "description": "Game-design reviews for any Spawn 7 game, built on notes from Masahiro Sakurai's public video series. /sakurai plays and reads your game with look and play (desk and phone glass), then reviews the whole game or one part (feel, controls, onboarding, difficulty, ui, camera, audio, concept, loop, scope, polish, perf, trailer) and says what to change, keeping what the notes say apart from Savi's own read. 23 domain skills and 194 principle records, each with a Spawn 7 check. Rebuilt for Spawn 7 from @smerwin's Spawn 6 mod 'sakurai' (1.1.0). Adapted from kokuren333's Sakurai-Skills (github.com/kokuren333/Sakurai-Skills). Not affiliated with Sakurai or Nintendo.",
+  "tags": [
+    "workflow",
+    "design",
+    "review",
+    "game-feel",
+    "spawn7"
+  ],
+  "visibility": "public",
+  "version": "1.1.0"
+}
