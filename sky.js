@@ -1,6 +1,7 @@
-// sky.js: the colour behind each place, as the game set it (linear light). lib/sky draws it where no part is drawn
-export const shader = `
-fn sky(direction: vec3f) -> vec3f {
-  return vec3f(0.02732, 0.03434, 0.07421);
-}
-`;
+import 'lib/tone/filmic'
+export const shader=`
+fn sky(direction:vec3f)->vec3f {return vec3f(.026,.01,.008);}
+fn environment(direction:vec3f)->vec3f {return mix(vec3f(.22,.112,.138),vec3f(.66,.67,.81),smoothstep(-.75,.95,direction.y));}
+fn air(at:vec3f)->vec4f{return vec4f(0.);}
+fn tonemap(color:vec3f)->vec3f{return aces(color);}
+`

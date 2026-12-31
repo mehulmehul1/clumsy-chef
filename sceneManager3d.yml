@@ -1,26 +1,16 @@
-# sceneManager3d.yml: SceneManager3D of Two Hands, One Clumsy Chef — Split-Controller Co-Op Bistro (src/render3d/SceneManager3D.ts), as spawn bring laid it: place 1, 3D, in metres. data/sceneManager3d.js holds what it has that is no thing.
-# each device's own camera (view.js): it shows the game's first view until the game's code moves it
 camera:
   view: true
-  camera: 0
-  at: [1, 0, 0, 12]
-  size: [14.2222, 8, 1000]
-hudQuad:
-  art/plane: true
-  size: [1920, 0, 1080]
-  at: [1, 960, 540, 0]
-sunLight:
-  at: [1, -7.5, 11.5, 6.5]
-  rotation: [-0.8588, -0.8567, 0]
+  camera: 0.506145
+  at: [1, 0, 20.847, 6.524]
+  rotation: [-1.27408, 0, 0]
 sun:
-  at: [1, -4.5, 6.5, 6]
-  rotation: [-0.7141, -0.6435, 0]
-# sunLight
-sunLight2:
-  at: [1, 4, 9, 5]
-  rotation: [-0.9524, 0.6747, 0]
-rimLight:
-  at: [1, -5, 4, -5]
-  rotation: [-0.5148, -2.3562, 0]
-studioFillLight:
-  at: [1, 0, 3, 2]
+  light/sun: { intensity: 1.45, angle: .065 }
+  rotation: [-0.8588, -0.8567, 0]
+  color: [.98, .04, 80]
+book:
+  per: player
+  private: true
+  account: {}
+team:
+  per: player
+  team: {}
