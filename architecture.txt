@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "basedOnSpecVersion": 21,
+  "updatedAt": "2026-12-31T15:33:23.648Z",
+  "summary": "Two Hands, One Clumsy Chef is a 3D split-controller cooking game. bistro/games/ClumsyChef.js owns career and kitchen simulation; service.js adapts Spawn input and renders UI, with stage.js and mesh properties building the kitchen.",
+  "scriptPaths": [],
+  "places": [
+    "space 1 - 3D kitchen: sceneManager3d.yml starts camera, sun, per-player book/account and team; service.js syncs galley, chef paws and food props around the counters.",
+    "space 0 - device screen: service.js draws game UI to an OffscreenCanvas texture; diner.js draws home/counter/ticket and overlays draw pause, tutorial and touch controls."
+  ],
+  "kit": [
+    "interface - bistro/core/RenderUtils.js has drawRoundedRect/drawOutlinedText/glow/grid/IK; data/renderUtils.js holds PALETTE. diner.js uses cocoa #461c19, ink #311520, milk #fff5d4, honey #ffcc43, mint #69ffce; service.js displays orderSlip.",
+    "screens - ClumsyChef.js owns home, career_map, level_intro, playing, upgrade_draft, level_complete, online_lobby; diner.js draws home/counter/ticket; PauseOverlay.js, TutorialOverlay.js and TouchOverlay.js draw pause, tutorial and touch controls.",
+    "3D characters/models - paws.js draws local pieces with pawsArt.js paint(g,p); paws.sync places articulated parts. platter.js uses platterModel.js sculpt(g,name) per food silhouette; galley.js makes id-keyed kitchen fixtures.",
+    "pictures - diner.js loads cdn/value.97050b03206eef2ec437d95ca5267c10c3675f94733ca4d553abaeda20ea08eb.webp and a second value webp for warm illustrated hero/ingredient art; iconAtlas3d.js/data/iconAtlas3d.js list 3D icon keys.",
+    "sounds - bistro/core/AudioEngine.js owns playback; ClumsyChef.js uses airhorn, buzz, coin, dash, ding, explosion, hitHeavy, hitLight, sizzle, slap, uiConfirm, uiMove and victoryFanfare; no cdn sounds.",
+    "effects/materials - stage.js scene.vfx draws cooking/impact sparks; galley.js paints galleyPrint with lib/mesh material; platter.js uses platterInk.js bistroInk and cook/burn shader; light.js and sky.js shade the scene.",
+    "repeated play things - ClumsyChef.js owns ingredients, tickets, fires, thieves and progression; platter.js sync makes food props/shades, paws.js makes hands, and galley.js makes kitchen fixtures.",
+    "mods - no mods/<name> runtime or catalog; bring/two-hands-one-clumsy-chef-split-controller-co-op stores brought source and asset records, not a game mod."
+  ],
+  "roots": [
+    "world.yml - tool order: lib/sky, lib/light, arrival, service; service.js is the gameplay entry and creates ClumsyChef after finding this player's team and account.",
+    "sceneManager3d.yml - space-1 scene data: camera/view and pose, light/sun, per-player book/account and team; data/sceneManager3d.js records additional light definitions.",
+    "service.js - initializes InputManager, AudioEngine, JuiceEngine, overlays and stage scene; owns the 1920x1080 OffscreenCanvas orderSlip texture and shader.",
+    "bistro/games/ClumsyChef.js - gameplay/state-machine root; imports diner screens, core input/audio/juice, pause/tutorial overlays, network helpers and link.js."
+  ],
+  "shared": [
+    "platterDeck.js - station surface heights, BURGER_PROP_SCALE and item/plate layer scales; platter.js and paws.js use it for placement.",
+    "bistro/render3d/Render3DTypes.js and data/render3dTypes.js - kitchen coordinates, station geometry and toon palette data; paws.js and platterModel.js use the shared dimensions.",
+    "data/clumsyChef.js, data/clumsyChefLevels.js and data/iGame.js - extracted gameplay constants/catalogs consumed by the retained bistro game and level modules.",
+    "link.js - split-hand seat/Link state; service.js seats the local player and ClumsyChef.js uses Link for cooperative hand input.",
+    "bistro/core/RenderUtils.js and data/renderUtils.js - Canvas dimensions, palette and drawing helpers reused by pause, tutorial and touch overlays.",
+    "platterInk.js - printShop creates the shared six-expression ink strip; platter.js binds it as bistroInk for food faces."
+  ],
+  "ownership": [
+    "team.js - shared per-player host, side, x, y, grip, acts, cheers, stamp, size and board fields; sceneManager3d.yml starts one team per player.",
+    "account.js - record text; sceneManager3d.yml starts the per-player account/book thing used by service.js for saved career data.",
+    "controls.js - device-local keyboard button properties and starts/key mappings; service.js adapts Spawn pointer/touch input to InputManager.",
+    "ui.js - device-local screen, name and action for a named screen box; view.js is a device-local bool camera marker.",
+    "service.js - creates the screen canvas texture and runtime; sets up ClumsyChef and calls game, network and UI updates each tool step.",
+    "platter.js - local platter.kind u8 selects food silhouette; platterLive.js owns local mood, cook, burn, hover; platterShade.js owns alpha/hover overlay fields.",
+    "paws.js - local u8 paws piece id selects mesh; galley.js - local u8 galley id selects fixture mesh; both expose sync(game,dt) to mirror game state.",
+    "arrival.js - local bool marker; first step spawns a passable arrival effect ending after eight seconds; flourish(ctx,x,y,s) paints it."
+  ],
+  "flows": [
+    "sceneManager3d.yml spawns per-player team/account and camera → service.step finds this player's team and account → setup seats/loads services and constructs ClumsyChef.",
+    "controls.js and Spawn pointer/touch → service.js maps screen coordinates and touches into InputManager → ClumsyChef updates screens and cooking.",
+    "link.js seat/Link sends hand state → ClumsyChef consumes input and owns host physics/career; team.js stores shared split-hand state.",
+    "ClumsyChef item state → platter.sync writes local platter/platterLive and shade things → platter mesh/shader draws silhouette, cook/burn expression and hover.",
+    "ClumsyChef poses → paws.sync spawns/updates paws ids and transforms → paws.mesh uses pawsArt.paint for articulated visuals.",
+    "ClumsyChef station state → galley.sync spawns/updates galley ids → galley.mesh builds fixtures with galleyPrint texture.",
+    "ClumsyChef screen, score, ticket and progress → service.js draws Canvas UI into orderSlip → service shader blends it into the Spawn view.",
+    "ClumsyChef events and overlay controls → AudioEngine, PauseOverlay, TutorialOverlay and TouchOverlayRenderer → service.js updates and draws them each frame.",
+    "Game item coordinates → platterDeck.js station/stack helpers → platter.js and paws.js use matching surface heights and scales.",
+    "arrival.js first local step → spawn arrival marker → diner.js flourish draws its short-lived visual on the screen canvas."
+  ],
+  "behaviorFamilies": [
+    "team.js - shared co-op hand record: host/side identify ownership, x/y/grip and acts/cheers/stamp vary by hand; board is a u16[8192] state buffer.",
+    "platter.js - local kind selects food mesh; platterLive.js varies face by mood/cook/burn/hover, with platterDeck.js supplying station and stack placement.",
+    "galley.js - local u8 galley id selects a procedural fixture; galley.sync maps current kitchen stations/bins to ids.",
+    "paws.js - local u8 paws id selects one articulated piece; paws.sync varies transforms/scale by hand, chef pose and pop/wave effects."
+  ],
+  "probableOrphans": [
+    "art/plane.js - no current tools list, data file, import or spawn/property reference names this plane property."
+  ],
+  "migrationNotes": [
+    "world.yml tool order is lib/sky, lib/light, arrival, service; preserve service after the setup it reads.",
+    "Kitchen is 3D, but menus/HUD are Canvas drawn by service.js into orderSlip; keep both render paths and its texture binding aligned.",
+    "ClumsyChef.js owns rules and screen state; service.js adapts inputs, audio, overlays, networking and Spawn rendering rather than replacing simulation.",
+    "platterDeck.js and bistro/render3d/Render3DTypes.js share kitchen coordinates and metre-space heights; food and hands use the same station surfaces.",
+    "team and account start per player in sceneManager3d.yml; link.js shares co-op hand state while the host owns physics/career credit.",
+    "Mesh appearance uses compact u8 ids (paws, galley, platter.kind); local visual/uniform properties are separate from shared game state."
+  ],
+  "basedOnManifest": "8ba1e77cebea0c2eecc7bb32c38aef6140ec0913f45f635987b4343648db5eab"
+}
