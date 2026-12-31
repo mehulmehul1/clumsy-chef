@@ -38,15 +38,23 @@ function chef(g,left,right){
  const mood=g.chefMood||'happy',dizzy=mood==='dizzy',sweat=mood==='sweat',star=mood==='star'
  const sum=X(left.x)+X(right.x), z=(Z(left.y)+Z(right.y))*.5, bob=.025*sin(clock*2.8), lean=clamp(.08*(4.5-z),0,.55)
  chefX=mix(chefX,clamp(sum*.42,-4.4,4.4),8*dt)
- let speed=1200,tx=sum*.5,tz=z
+ // Favor the working paw. A tossed ingredient draws the chef’s attention.
+ const pull=l=>1+min(3,hypot(l.vx,l.vy)/125)+2*l.grabLerp
+ const favor=pull(right)/(pull(left)+pull(right))
+ let speed=1200,tx=mix(X(left.x),X(right.x),favor),tz=mix(Z(left.y),Z(right.y),favor)
  for(const item of g.items){const n=item.vx**2+item.vy**2;if(n>speed){speed=n;tx=X(item.x);tz=Z(item.y)}}
  lookX=mix(lookX,tx,dt*8);lookZ=mix(lookZ,tz,dt*8)
- turn=mix(turn,clamp((chefX-lookX)*.08,-.32,.32),7*dt)
- const aimX=clamp((chefX-lookX)*.010,-.026,.026),aimY=clamp(lookZ*.003,-.009,.009)
+ // The snout points along local -Z. Keep its target on the prep surface.
+ const neckZ=4.50-lean*.20, neckY=1.19+bob
+ const toward=max(1.25,neckZ-lookZ), side=chefX-lookX
+ const bearing=atan2(side,toward)
+ turn=mix(turn,clamp(bearing,-.84,.84),9*dt)
+ const drop=neckY+.32-deck(960+lookX*100,540+lookZ*100)
+ const nod=-clamp(atan2(drop,hypot(side,toward)),.18,.59)
+ const aimX=clamp((turn-bearing)*.095,-.046,.046),aimY=-.018
  const coatYaw=clamp((left.y-right.y)*.0008,-.32,.32)
  part('coat',1,1,chefX,.033+bob*.5,4.67-lean*.2,0,coatYaw)
- // Center the gaze on the viewer, not above the upper eyelid.
- const head=part('face',2,1,chefX,1.152+bob,4.485-lean*.20,1.445+.014*sin(clock*3.2),PI+turn,dizzy?.13*sin(clock*8):0)
+ const head=part('face',2,1,chefX,neckY,neckZ,spring('nod',nod,132,22),turn,dizzy?.13*sin(clock*8):0)
  part('nose',4,head,0,.157+spring('twitch',.014*sin(clock*15),260,15),-1.006)
  part('mouth',sweat||dizzy?9:8,head,0,-.083,-.972)
  blink-=dt
@@ -66,7 +74,7 @@ function chef(g,left,right){
  }
  const busy=(hypot(left.vx,left.vy)+hypot(right.vx,right.vy))*.0005
  const stretch=clamp(1+spring('toque',star||g.feverActive?.215:0,95,9.5),.78,1.33), thin=1/Math.sqrt(stretch)
- part('hat',13+max(0,hats.indexOf(g.career?.equippedHat)),head,0,.856,.146,-.437,0,spring('flop',clamp(-busy*.13,-.126,0),95,9.5),thin,stretch,thin)
+ part('hat',13+max(0,hats.indexOf(g.career?.equippedHat)),head,0,.847,.06,-.08,0,spring('flop',clamp(-busy*.13,-.126,0),95,9.5),thin,stretch,thin)
 }
 
 const sizes=[1.15,1,1.06,.953,.865], roots=[[.216,-.015,-.012],[.168,.011,-.171],[.055,.018,-.196],[-.064,.012,-.186],[-.169,.005,-.157]], stiff=[270,240,210,185,160]
