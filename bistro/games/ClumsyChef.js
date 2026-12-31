@@ -1,3 +1,4 @@
+import {career,brief,choose,briefHit,moveHome,suggest,notice} from "../../route.js"
 import {home,homePress,counter,ticket as single} from "../../diner.js";
 // Adapted from Clumsy Chef, src/games/ClumsyChef.ts @ b74d307
 import { CommandBuffer } from "../core/CommandBuffer.js";
@@ -1004,29 +1005,22 @@ class ClumsyChef {
     this.leftHand.y = 700 + Math.cos(t * 1.9) * 16;
     this.rightHand.x = 1230 + Math.cos(t * 1.35) * 26;
     this.rightHand.y = 700 + Math.sin(t * 1.85) * 16;
-    const pointerConfirmBlock = input.pointer.isDown || input.pointer.justPressed;
-    if (this.inputGuard <= 0 && !pointerConfirmBlock) {
-      if (input.system.enter.justPressed || input.system.space.justPressed || input.p1.primary.justPressed || input.p2.primary.justPressed) {
+    const picked=moveHome(this,homePress(input.pointer));
+    if(picked>=0){
+      if (picked===0) {
+        this.selectedLevel=suggest(this.career);
         this.openCareerMap();
         return;
       }
-    }
-    if (input.pointer.justPressed) {
-      const px = input.pointer.x;
-      const py = input.pointer.y;
-      if (homePress(input.pointer)===0) {
-        this.openCareerMap();
-        return;
-      }
-      if (homePress(input.pointer)===1) {
+      if (picked===1) {
         this.startEndlessRun("endless");
         return;
       }
-      if (homePress(input.pointer)===2) {
+      if (picked===2) {
         this.startEndlessRun("daily");
         return;
       }
-      if (homePress(input.pointer)===3) {
+      if (picked===3) {
         if (this.net.role === "local") {
           this.net.startHost("host-p1");
           this.services.input.setOnlineRole("host-p1");
@@ -1036,158 +1030,33 @@ class ClumsyChef {
         audio.play("uiConfirm", 1.08);
         return;
       }
-      if (homePress(input.pointer)===4) {
-        this.cycleEquippedHat();
+      if (picked===4) {
+        this.cycleEquippedHat();notice(this,"hat");
         return;
       }
-      if (homePress(input.pointer)===5) {
-        this.toggleCozyAssist();
+      if (picked===5) {
+        this.toggleCozyAssist();notice(this,"cozy");
         return;
       }
-      if (homePress(input.pointer)===6) {
+      if (picked===6) {
         audio.play("uiMove", 1.08);
         this.tutorialRequested = true;
         return;
       }
-      if (homePress(input.pointer)===7) {
+      if (picked===7) {
         audio.toggleMute();
         audio.play("uiMove", 1.02);
         return;
       }
     }
   }
-  getCareerPlateNodePos(idx) {
-    const nodes = [
-      { x: 210, y: 465 },
-      { x: 432, y: 650 },
-      { x: 660, y: 430 },
-      { x: 888, y: 650 },
-      { x: 1110, y: 465 }
-    ];
-    return nodes[Math.max(0, Math.min(nodes.length - 1, idx))];
-  }
-  updateCareerMap(dt) {
-    const { input, audio } = this.services;
-    void dt;
-    const t = this.elapsed;
-    this.leftHand.x = 690 + Math.sin(t * 1.2) * 20;
-    this.leftHand.y = 700 + Math.cos(t * 1.6) * 12;
-    this.rightHand.x = 1230 + Math.cos(t * 1.15) * 20;
-    this.rightHand.y = 700 + Math.sin(t * 1.55) * 12;
-    if (this.inputGuard <= 0) {
-      if (input.p1.secondary.justPressed) {
-        const nextChap = Math.max(1, this.selectedChapter - 1);
-        if (nextChap !== this.selectedChapter) {
-          this.selectedChapter = nextChap;
-          this.selectedLevel = (nextChap - 1) * 5 + 1;
-          audio.play("uiMove", 0.95);
-        }
-      } else if (input.p2.secondary.justPressed) {
-        const nextChap = Math.min(6, this.selectedChapter + 1);
-        if (nextChap !== this.selectedChapter) {
-          this.selectedChapter = nextChap;
-          this.selectedLevel = (nextChap - 1) * 5 + 1;
-          audio.play("uiMove", 1.1);
-        }
-      }
-      if (input.system.navLeft) {
-        const prev = Math.max(1, this.selectedLevel - 1);
-        if (prev !== this.selectedLevel) {
-          this.selectedLevel = prev;
-          this.selectedChapter = getLevelConfig(prev).chapter;
-          audio.play("uiMove", 0.98);
-        }
-      } else if (input.system.navRight) {
-        const next = Math.min(CHEF_LEVELS.length, this.selectedLevel + 1);
-        if (next !== this.selectedLevel) {
-          this.selectedLevel = next;
-          this.selectedChapter = getLevelConfig(next).chapter;
-          audio.play("uiMove", 1.06);
-        }
-      }
-    }
-    if (input.pointer.justPressed) {
-      const px = input.pointer.x;
-      const py = input.pointer.y;
-      if (pointInRect(px, py, 66, 52, 168, 52)) {
-        this.openHomeScreen();
-        return;
-      }
-      if (pointInRect(px, py, 1174, 52, 208, 52)) {
-        this.cycleEquippedHat();
-        return;
-      }
-      if (pointInRect(px, py, 1396, 52, 212, 52)) {
-        audio.play("uiMove", 1.08);
-        this.tutorialRequested = true;
-        return;
-      }
-      if (pointInRect(px, py, 1624, 52, 230, 52)) {
-        this.toggleCozyAssist();
-        return;
-      }
-      const tabStartX = 66;
-      const tabW = 286;
-      const tabGap = 14;
-      for (let c = 0; c < CHEF_CHAPTERS.length; c++) {
-        const tx = tabStartX + c * (tabW + tabGap);
-        if (pointInRect(px, py, tx, 138, tabW, 68)) {
-          this.selectedChapter = c + 1;
-          this.selectedLevel = c * 5 + 1;
-          audio.play("uiMove", 1.05);
-          return;
-        }
-      }
-      const chapLevels = CHEF_LEVELS.filter((l) => l.chapter === this.selectedChapter);
-      for (let i = 0; i < chapLevels.length; i++) {
-        const pos = this.getCareerPlateNodePos(i);
-        const inPlate = Math.hypot(px - pos.x, py - pos.y) <= 88;
-        const inLabel = pointInRect(px, py, pos.x - 96, pos.y + 50, 192, 82);
-        if (inPlate || inLabel) {
-          const lvl = chapLevels[i];
-          this.selectedLevel = lvl.level;
-          if (lvl.level <= this.career.highestUnlockedLevel) {
-            audio.play("uiMove", 1.05);
-          } else {
-            this.lockedNotice = `Complete Level ${lvl.level - 1} to unlock Level ${lvl.level}!`;
-            this.lockedNoticeTimer = 2.2;
-            audio.play("buzz", 0.9);
-          }
-          return;
-        }
-      }
-      if (pointInRect(px, py, 1324, 760, 498, 76)) {
-        if (this.selectedLevel <= this.career.highestUnlockedLevel) {
-          this.openLevelIntro(this.selectedLevel);
-        } else {
-          this.lockedNotice = `Complete Level ${this.selectedLevel - 1} to unlock Level ${this.selectedLevel}!`;
-          this.lockedNoticeTimer = 2.2;
-          audio.play("buzz", 0.9);
-        }
-        return;
-      }
-      if (this.selectedLevel !== this.career.highestUnlockedLevel && pointInRect(px, py, 1324, 888, 498, 56)) {
-        this.openLevelIntro(this.career.highestUnlockedLevel);
-        return;
-      }
-    }
-    const pointerConfirmBlock = input.pointer.isDown || input.pointer.justPressed;
-    if (this.inputGuard <= 0 && !pointerConfirmBlock && (input.system.space.justPressed || input.system.enter.justPressed || input.p1.primary.justPressed || input.p2.primary.justPressed)) {
-      if (this.selectedLevel <= this.career.highestUnlockedLevel) {
-        this.openLevelIntro(this.selectedLevel);
-      } else {
-        this.lockedNotice = `Complete Level ${this.selectedLevel - 1} to unlock Level ${this.selectedLevel}!`;
-        this.lockedNoticeTimer = 2.2;
-        audio.play("buzz", 0.9);
-      }
-    }
-  }
+  updateCareerMap(dt){choose(this)}
   updateLevelIntro() {
     const { input } = this.services;
     if (input.pointer.justPressed) {
       const px = input.pointer.x;
       const py = input.pointer.y;
-      if (pointInRect(px, py, 560, 725, 390, 38)) {
+      if (briefHit(input.pointer)===0) {
         const order = ["off", "split-tabletop", "single-p1", "single-p2"];
         const curIdx = order.indexOf(input.touch.mode);
         const nextMode = order[(curIdx + 1) % order.length];
@@ -1195,7 +1064,7 @@ class ClumsyChef {
         this.services.audio.play("uiMove", 1.12);
         return;
       }
-      if (pointInRect(px, py, 970, 725, 390, 38)) {
+      if (briefHit(input.pointer)===1) {
         if (input.touch.mode === "split-tabletop") {
           input.setTouchGrabMode(input.touch.grabMode === "tap-toggle" ? "trigger-claw" : "tap-toggle");
         } else if (input.touch.mode === "single-p1" || input.touch.mode === "single-p2") {
@@ -1206,11 +1075,11 @@ class ClumsyChef {
         this.services.audio.play("uiMove", 1.18);
         return;
       }
-      if (pointInRect(px, py, 540, 774, 310, 70)) {
+      if (briefHit(input.pointer)===2) {
         this.openCareerMap();
         return;
       }
-      if (pointInRect(px, py, 886, 774, 494, 70)) {
+      if (briefHit(input.pointer)===3) {
         this.startLevel(this.currentLevel.level);
         return;
       }
@@ -5629,512 +5498,8 @@ class ClumsyChef {
     ctx.restore();
   }
   renderHomeScreen(ctx){home(this,ctx)}
-  renderCareerMap(ctx) {
-    const ease = 1 - Math.pow(1 - this.overlayAnim, 3);
-    const lbl = this.services.input.getButtonLabels();
-    const totalStars = getTotalCareerStars(this.career);
-    const legendStars = getTotalLegendStars(this.career);
-    const activeChap = CHEF_CHAPTERS[this.selectedChapter - 1];
-    const chapLevels = CHEF_LEVELS.filter((l) => l.chapter === this.selectedChapter);
-    const selLevelCfg = getLevelConfig(this.selectedLevel);
-    const selUnlocked = selLevelCfg.level <= this.career.highestUnlockedLevel;
-    const selStats = this.career.stats[selLevelCfg.level];
-    const px = this.services.input.pointer.x;
-    const py = this.services.input.pointer.y;
-    ctx.save();
-    const vig = ctx.createRadialGradient(
-      LOGICAL_WIDTH * 0.5,
-      LOGICAL_HEIGHT * 0.5,
-      280,
-      LOGICAL_WIDTH * 0.5,
-      LOGICAL_HEIGHT * 0.5,
-      1180
-    );
-    vig.addColorStop(0, `rgba(18, 10, 8, ${0.52 * ease})`);
-    vig.addColorStop(1, `rgba(14, 8, 6, ${0.8 * ease})`);
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-    const homeHover = pointInRect(px, py, 66, 52, 168, 52);
-    drawRoundedRect(
-      ctx,
-      66,
-      52,
-      168,
-      52,
-      14,
-      homeHover ? "rgba(254, 243, 199, 0.2)" : "rgba(28, 17, 13, 0.9)",
-      "#FDE68A",
-      homeHover ? 3 : 2
-    );
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#FEF3C7";
-    ctx.font = '900 17px "Outfit", sans-serif';
-    ctx.fillText("← HOME", 66 + 84, 78);
-    ctx.textAlign = "left";
-    drawOutlinedText(ctx, "CHEF'S CAREER MENU", 260, 66, {
-      font: '900 40px "Outfit", sans-serif',
-      fill: "#FFFDF7",
-      align: "left"
-    });
-    ctx.fillStyle = "#FDE68A";
-    ctx.font = '800 16px "Plus Jakarta Sans", sans-serif';
-    const legendPart = legendStars > 0 ? `   ·   ✦ ${legendStars} Legend` : "";
-    const lifetimePart = this.career.lifetimeDishes > 0 ? `   ·   ${this.career.lifetimeDishes} Dishes Served` : "";
-    ctx.fillText(
-      `★ ${totalStars} / 90 Stars${legendPart}   ·   Unlocked ${this.career.highestUnlockedLevel} / 30${lifetimePart}`,
-      260,
-      104
-    );
-    const curHat = CHEF_HATS.find((h) => h.id === this.career.equippedHat) ?? CHEF_HATS[0];
-    const unlockedCount = getUnlockedHats(this.career).length;
-    drawRoundedRect(ctx, 1174, 52, 208, 52, 14, "rgba(250, 204, 21, 0.16)", "#FACC15", 2.2);
-    ctx.fillStyle = "#FEF08A";
-    ctx.font = '900 14px "Outfit", sans-serif';
-    ctx.textAlign = "center";
-    ctx.fillText(`HAT: ${curHat.name.split(" ")[0].toUpperCase()} (${unlockedCount}/${CHEF_HATS.length})`, 1174 + 104, 78);
-    drawRoundedRect(ctx, 1396, 52, 212, 52, 14, "rgba(28, 17, 13, 0.85)", "rgba(43, 217, 254, 0.45)", 2.2);
-    ctx.fillStyle = "#7DD3FC";
-    ctx.font = '900 16px "Outfit", sans-serif';
-    ctx.fillText("CONTROLS [T]", 1396 + 106, 78);
-    const cozyOn = this.career.cozyAssist;
-    drawRoundedRect(
-      ctx,
-      1624,
-      52,
-      230,
-      52,
-      14,
-      cozyOn ? "rgba(16, 185, 129, 0.24)" : "rgba(28, 17, 13, 0.85)",
-      cozyOn ? PALETTE.emerald : "rgba(255, 255, 255, 0.28)",
-      2.5
-    );
-    ctx.fillStyle = cozyOn ? PALETTE.emerald : "#F8FAFC";
-    ctx.font = '900 17px "Outfit", sans-serif';
-    ctx.fillText(cozyOn ? "COZY ASSIST: ON" : "COZY ASSIST: OFF", 1624 + 115, 78);
-    const tabStartX = 66;
-    const tabW = 286;
-    const tabGap = 14;
-    for (let c = 0; c < CHEF_CHAPTERS.length; c++) {
-      const chap = CHEF_CHAPTERS[c];
-      const tx = tabStartX + c * (tabW + tabGap);
-      const isSelected = chap.chapter === this.selectedChapter;
-      const chapUnlocked = chap.startLevel <= this.career.highestUnlockedLevel;
-      const chapStars = getChapterStars(this.career, chap.chapter);
-      drawRoundedRect(
-        ctx,
-        tx,
-        138,
-        tabW,
-        68,
-        16,
-        isSelected ? "rgba(46, 28, 21, 0.97)" : "rgba(24, 15, 12, 0.86)",
-        isSelected ? chap.accent : chapUnlocked ? "rgba(255, 255, 255, 0.18)" : "rgba(255, 255, 255, 0.08)",
-        isSelected ? 3.5 : 1.8
-      );
-      if (isSelected) {
-        drawRoundedRect(ctx, tx + 12, 142, tabW - 24, 5, 3, chap.accent);
-      }
-      ctx.textAlign = "left";
-      ctx.fillStyle = isSelected ? chap.accent : chapUnlocked ? "#CBD5E1" : "#64748B";
-      ctx.font = '900 13px "Outfit", sans-serif';
-      ctx.fillText(`CH ${chap.chapter} · LVL ${chap.startLevel}-${chap.endLevel}`, tx + 16, 162);
-      ctx.fillStyle = isSelected ? "#FFFFFF" : chapUnlocked ? "#F1F5F9" : "#64748B";
-      ctx.font = '800 17px "Outfit", sans-serif';
-      ctx.fillText(chap.name, tx + 16, 186);
-      ctx.textAlign = "right";
-      ctx.fillStyle = chapStars > 0 ? PALETTE.gold : "#64748B";
-      ctx.font = '800 14px "JetBrains Mono", monospace';
-      ctx.fillText(`★ ${chapStars}/15`, tx + tabW - 14, 174);
-    }
-    drawRoundedRect(ctx, 66, 232, 1200, 642, 24, "rgba(24, 14, 11, 0.88)", "rgba(254, 243, 199, 0.18)", 2.2);
-    drawRoundedRect(ctx, 78, 244, 1176, 618, 18, "rgba(0,0,0,0)", "rgba(255, 255, 255, 0.06)", 1);
-    ctx.textAlign = "left";
-    ctx.fillStyle = activeChap.accent;
-    ctx.font = '900 26px "Outfit", sans-serif';
-    ctx.fillText(`Chapter ${activeChap.chapter}: ${activeChap.name}`, 100, 278);
-    ctx.fillStyle = "#CBD5E1";
-    ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(activeChap.subtitle, 100, 308);
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#94A3B8";
-    ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(
-      `[${lbl.p1Secondary}/${lbl.p2Secondary}] Switch Chapter  ·  Click Plate to Select / Clock In`,
-      1232,
-      284
-    );
-    ctx.save();
-    ctx.lineCap = "round";
-    for (let i = 0; i < chapLevels.length - 1; i++) {
-      const a = this.getCareerPlateNodePos(i);
-      const b = this.getCareerPlateNodePos(i + 1);
-      const ctrlX = (a.x + b.x) * 0.5;
-      const ctrlY = i % 2 === 0 ? Math.max(a.y, b.y) + 46 : Math.min(a.y, b.y) - 46;
-      const segUnlocked = chapLevels[i + 1].level <= this.career.highestUnlockedLevel;
-      ctx.beginPath();
-      ctx.setLineDash([12, 12]);
-      ctx.moveTo(a.x, a.y);
-      ctx.quadraticCurveTo(ctrlX, ctrlY, b.x, b.y);
-      ctx.strokeStyle = segUnlocked ? "rgba(253, 230, 138, 0.48)" : "rgba(148, 163, 184, 0.2)";
-      ctx.lineWidth = 6;
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    ctx.restore();
-    chapLevels.forEach((lvl, idx) => {
-      const pos = this.getCareerPlateNodePos(idx);
-      const unlocked = lvl.level <= this.career.highestUnlockedLevel;
-      const isSelected = lvl.level === this.selectedLevel;
-      const hovered = Math.hypot(px - pos.x, py - pos.y) <= 84;
-      const progress = this.career.stats[lvl.level];
-      const earnedStars = progress?.stars ?? 0;
-      if (isSelected || hovered) {
-        drawAdditiveGlow(ctx, pos.x, pos.y, 118, activeChap.accent, isSelected ? 0.28 : 0.16);
-      }
-      ctx.beginPath();
-      ctx.arc(pos.x, pos.y + 8, 70, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(pos.x, pos.y, 68, 0, Math.PI * 2);
-      ctx.fillStyle = unlocked ? isSelected ? "#FFFDF7" : "#F3EBDD" : "#2C221E";
-      ctx.fill();
-      ctx.lineWidth = isSelected ? 5 : 2.5;
-      ctx.strokeStyle = isSelected ? activeChap.accent : unlocked ? "#D6C7B2" : "rgba(255,255,255,0.12)";
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(pos.x, pos.y, 52, 0, Math.PI * 2);
-      ctx.fillStyle = unlocked ? "#1E130F" : "#18110E";
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = unlocked ? "rgba(245, 158, 11, 0.35)" : "rgba(255,255,255,0.06)";
-      ctx.stroke();
-      ctx.save();
-      if (!unlocked) ctx.globalAlpha = 0.3;
-      this.drawSpotlightPreview(ctx, lvl.spotlightFeature, pos.x, pos.y, 0.9);
-      ctx.restore();
-      if (unlocked) {
-        const hasLegend = earnedStars >= 4;
-        const count = hasLegend ? 4 : 3;
-        for (let s = 0; s < count; s++) {
-          const angle = -Math.PI * 0.5 + (s - (count - 1) * 0.5) * 0.42;
-          const sx = pos.x + Math.cos(angle) * 79;
-          const sy = pos.y + Math.sin(angle) * 79;
-          this.drawTinyStar(
-            ctx,
-            sx,
-            sy,
-            s === 3 ? 14 : 13,
-            s === 3 ? "#38BDF8" : s < earnedStars ? PALETTE.gold : "#334155"
-          );
-        }
-      }
-      drawRoundedRect(
-        ctx,
-        pos.x - 42,
-        pos.y + 56,
-        84,
-        24,
-        12,
-        isSelected ? activeChap.accent : "#2A1A14",
-        isSelected ? "#FFFDF7" : "rgba(255,255,255,0.22)",
-        1.8
-      );
-      ctx.textAlign = "center";
-      ctx.fillStyle = isSelected ? "#1B100C" : unlocked ? "#FEF3C7" : "#64748B";
-      ctx.font = '900 13px "Outfit", sans-serif';
-      ctx.fillText(`LVL ${lvl.level}`, pos.x, pos.y + 68);
-      ctx.fillStyle = unlocked ? "#FFFDF7" : "#64748B";
-      ctx.font = '800 16px "Outfit", sans-serif';
-      ctx.fillText(lvl.title, pos.x, pos.y + 98);
-      ctx.fillStyle = progress?.bestScore ? "#A7F3D0" : unlocked ? "#94A3B8" : "#475569";
-      ctx.font = '700 12.5px "JetBrains Mono", monospace';
-      ctx.fillText(
-        progress?.bestScore ? `Best $${progress.bestScore}` : unlocked ? "Ready" : "Locked",
-        pos.x,
-        pos.y + 118
-      );
-    });
-    const slipX = 1292;
-    const slipY = 232;
-    const slipW = 562;
-    const slipH = 642;
-    drawRoundedRect(ctx, slipX + 6, slipY + 10, slipW, slipH, 16, "rgba(0, 0, 0, 0.42)");
-    drawRoundedRect(ctx, slipX, slipY, slipW, slipH, 16, "#FFFDF5", "#E2D4B7", 2.5);
-    ctx.fillStyle = "#B91C1C";
-    ctx.fillRect(slipX + 20, slipY + 18, slipW - 40, 5);
-    ctx.beginPath();
-    ctx.arc(slipX + slipW * 0.5, slipY + 20, 8, 0, Math.PI * 2);
-    ctx.fillStyle = "#94A3B8";
-    ctx.fill();
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#B91C1C";
-    ctx.font = '900 14px "JetBrains Mono", monospace';
-    ctx.fillText(`ORDER TICKET · LEVEL ${selLevelCfg.level}`, slipX + 32, slipY + 52);
-    const paceLabel = selLevelCfg.kind === "goal" ? `GOAL · ${selLevelCfg.orderGoal} ORDERS` : `RUSH · ${Math.floor(selLevelCfg.durationSec / 60)}:${String(selLevelCfg.durationSec % 60).padStart(2, "0")}`;
-    drawRoundedRect(ctx, slipX + slipW - 196, slipY + 36, 164, 30, 8, "#FEF3C7", "#D97706", 1.5);
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#92400E";
-    ctx.font = '900 13px "Outfit", sans-serif';
-    ctx.fillText(paceLabel, slipX + slipW - 114, slipY + 51);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#1C1917";
-    ctx.font = '900 34px "Outfit", sans-serif';
-    ctx.fillText(selLevelCfg.title, slipX + 32, slipY + 96);
-    drawRoundedRect(ctx, slipX + 32, slipY + 128, slipW - 64, 150, 16, "#231510", activeChap.accent, 2.5);
-    this.drawSpotlightPreview(ctx, selLevelCfg.spotlightFeature, slipX + 122, slipY + 203, 1.15);
-    ctx.textAlign = "left";
-    ctx.fillStyle = activeChap.accent;
-    ctx.font = '900 14px "JetBrains Mono", monospace';
-    ctx.fillText("SHIFT HIGHLIGHT", slipX + 216, slipY + 168);
-    ctx.fillStyle = "#FFFDF7";
-    ctx.font = '800 20px "Outfit", sans-serif';
-    ctx.fillText(selLevelCfg.unlockBadge ?? selLevelCfg.title, slipX + 216, slipY + 198);
-    ctx.fillStyle = "#CBD5E1";
-    ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(`Chapter ${activeChap.chapter}: ${activeChap.name}`, slipX + 216, slipY + 230);
-    ctx.textAlign = "center";
-    this.drawWrappedText(
-      ctx,
-      selLevelCfg.subtitle,
-      slipX + slipW * 0.5,
-      slipY + 312,
-      slipW - 72,
-      24,
-      '600 16px "Plus Jakarta Sans", sans-serif',
-      "#44403C"
-    );
-    drawRoundedRect(ctx, slipX + 32, slipY + 392, slipW - 64, 114, 14, "#F5EFE0", "#D6C7B2", 1.8);
-    const earned = selStats?.stars ?? 0;
-    for (let s = 0; s < 4; s++) {
-      this.drawTinyStar(
-        ctx,
-        slipX + 76 + s * 40,
-        slipY + 428,
-        s === 3 ? 16 : 15,
-        s === 3 ? earned >= 4 ? "#0284C7" : "#CBD5E1" : s < earned ? "#D97706" : "#CBD5E1"
-      );
-    }
-    ctx.textAlign = "right";
-    ctx.fillStyle = selStats?.bestScore ? "#047857" : "#78716C";
-    ctx.font = '900 18px "JetBrains Mono", monospace';
-    ctx.fillText(
-      selStats?.bestScore ? `BEST: $${selStats.bestScore}` : "NO RECORD YET",
-      slipX + slipW - 52,
-      slipY + 428
-    );
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#57534E";
-    ctx.font = '700 14px "JetBrains Mono", monospace';
-    const [s1, s2, s3] = selLevelCfg.starThresholds;
-    ctx.fillText(`1★ $${s1}   ·   2★ $${s2}   ·   3★ $${s3}`, slipX + 56, slipY + 474);
-    const clockHover = pointInRect(px, py, 1324, 760, 498, 76);
-    drawRoundedRect(
-      ctx,
-      1324,
-      760,
-      498,
-      76,
-      18,
-      selUnlocked ? clockHover ? "#F59E0B" : activeChap.accent : "#64748B",
-      "#1C1917",
-      3
-    );
-    drawOutlinedText(
-      ctx,
-      selUnlocked ? `CLOCK IN! · LVL ${selLevelCfg.level} [${lbl.p1Primary} / SPACE]` : `LOCKED · COMPLETE LVL ${selLevelCfg.level - 1}`,
-      1324 + 249,
-      798,
-      {
-        font: '900 21px "Outfit", sans-serif',
-        fill: "#FFFDF7",
-        strokeWidth: 4
-      }
-    );
-    if (this.selectedLevel !== this.career.highestUnlockedLevel) {
-      drawRoundedRect(ctx, 1324, 888, 498, 56, 14, "rgba(255, 209, 102, 0.18)", PALETTE.gold, 2.2);
-      drawOutlinedText(ctx, `JUMP TO LATEST: LVL ${this.career.highestUnlockedLevel} →`, 1324 + 249, 916, {
-        font: '900 17px "Outfit", sans-serif',
-        fill: PALETTE.gold
-      });
-    }
-    if (this.lockedNoticeTimer > 0 && this.lockedNotice) {
-      drawRoundedRect(ctx, 640, 892, 640, 44, 12, "rgba(185, 28, 28, 0.94)", "#FCA5A5", 2);
-      ctx.fillStyle = "#FFFFFF";
-      ctx.font = '800 17px "Outfit", sans-serif';
-      ctx.textAlign = "center";
-      ctx.fillText(this.lockedNotice, LOGICAL_WIDTH * 0.5, 914);
-    }
-    ctx.fillStyle = "#CBD5E1";
-    ctx.font = '600 15px "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = "center";
-    ctx.fillText(
-      cozyOn ? "Cozy Assist is ON: Food never burns, tickets never expire, and kitchen hazards stay off on every level." : "Levels start cozy automatically and gently introduce spreads, drinks, fries, and combos. Toggle Cozy Assist anytime!",
-      LOGICAL_WIDTH * 0.5,
-      972
-    );
-    ctx.restore();
-  }
-  renderLevelIntro(ctx) {
-    const ease = 1 - Math.pow(1 - this.overlayAnim, 3);
-    const lbl = this.services.input.getButtonLabels();
-    const lvl = this.currentLevel;
-    const chap = CHEF_CHAPTERS[lvl.chapter - 1];
-    ctx.save();
-    ctx.fillStyle = `rgba(14, 8, 6, ${0.8 * ease})`;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-    const cardX = 440;
-    const cardY = 136;
-    const cardW = 1040;
-    const cardH = 748;
-    drawRoundedRect(ctx, cardX + 8, cardY + 12, cardW, cardH, 28, "rgba(0, 0, 0, 0.42)");
-    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 28, "#FFF9EE", chap.accent, 5);
-    drawRoundedRect(ctx, cardX + 18, cardY + 18, cardW - 36, cardH - 36, 20, void 0, "rgba(180, 83, 9, 0.22)", 2);
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#B45309";
-    ctx.font = '800 17px "Outfit", sans-serif';
-    ctx.fillText(
-      `CHAPTER ${lvl.chapter}: ${chap.name.toUpperCase()}  ·  LEVEL ${lvl.level} OF 30`,
-      LOGICAL_WIDTH * 0.5,
-      cardY + 58
-    );
-    drawOutlinedText(ctx, lvl.title.toUpperCase(), LOGICAL_WIDTH * 0.5, cardY + 114, {
-      font: '900 50px "Outfit", sans-serif',
-      fill: "#2B1810"
-    });
-    ctx.fillStyle = "#5C3A21";
-    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(lvl.subtitle, LOGICAL_WIDTH * 0.5, cardY + 164);
-    drawRoundedRect(ctx, cardX + 64, cardY + 206, cardW - 128, 92, 16, "#FFFFFF", "#E2E8F0", 2);
-    const [s1, s2, s3] = lvl.starThresholds;
-    if (lvl.kind === "goal") {
-      ctx.fillStyle = "#059669";
-      ctx.font = '900 25px "Outfit", sans-serif';
-      ctx.fillText(`RELAXED GOAL · SERVE ${lvl.orderGoal} ORDERS (NO TIMER)`, LOGICAL_WIDTH * 0.5, cardY + 239);
-      ctx.fillStyle = "#475569";
-      ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(
-        `Take your time learning together · Earn bonus stars at $${s2} and $${s3}`,
-        LOGICAL_WIDTH * 0.5,
-        cardY + 273
-      );
-    } else {
-      const mins = Math.floor(lvl.durationSec / 60);
-      const secs = String(lvl.durationSec % 60).padStart(2, "0");
-      ctx.fillStyle = "#C2410C";
-      ctx.font = '900 25px "Outfit", sans-serif';
-      ctx.fillText(`TIMED BISTRO RUSH · ${mins}:${secs} SHIFT`, LOGICAL_WIDTH * 0.5, cardY + 239);
-      ctx.fillStyle = "#475569";
-      ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(
-        `★ Pass: $${s1}   ·   ★★ Great: $${s2}   ·   ★★★ Master: $${s3}`,
-        LOGICAL_WIDTH * 0.5,
-        cardY + 273
-      );
-    }
-    drawRoundedRect(ctx, cardX + 64, cardY + 322, cardW - 128, 210, 18, "#FEF3C7", "rgba(217, 119, 6, 0.35)", 2.5);
-    ctx.fillStyle = "#FFFBEB";
-    ctx.strokeStyle = chap.accent;
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.arc(cardX + 162, cardY + 427, 64, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    this.drawSpotlightPreview(ctx, lvl.spotlightFeature, cardX + 162, cardY + 427, 1.2);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#B45309";
-    ctx.font = '900 15px "Outfit", sans-serif';
-    ctx.fillText(
-      lvl.unlockBadge ? "WHAT'S NEW IN THIS LEVEL" : "KITCHEN BRIEFING",
-      cardX + 258,
-      cardY + 362
-    );
-    ctx.fillStyle = "#492023";
-    ctx.font = '900 30px "Outfit", sans-serif';
-    ctx.fillText(lvl.unlockBadge ?? `Level ${lvl.level}: ${lvl.title}`, cardX + 258, cardY + 402);
-    ctx.fillStyle = "#451A03";
-    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
-    const tipText = lvl.unlockTip ?? "Pass ingredients through the middle grill & assembly zone and ring the bell to serve!";
-    const words = tipText.split(" ");
-    const lines = [];
-    let cur = "";
-    for (const w of words) {
-      const cand = cur ? `${cur} ${w}` : w;
-      if (ctx.measureText(cand).width > 640 && cur) {
-        lines.push(cur);
-        cur = w;
-      } else {
-        cur = cand;
-      }
-    }
-    if (cur) lines.push(cur);
-    lines.slice(0, 3).forEach((ln, idx) => {
-      ctx.fillText(ln, cardX + 258, cardY + 446 + idx * 28);
-    });
-    const rules = [];
-    rules.push(`${lvl.plateCount} ${lvl.plateCount === 1 ? "Plate" : "Plates"}`);
-    rules.push(this.isBurnEnabled() ? "Grill Can Burn" : "No Burning");
-    if (this.career.cozyAssist) {
-      rules.push("Cozy Assist ON");
-    } else {
-      if (this.isRatEnabled()) rules.push("Kitchen Rat");
-      if (this.isOilEnabled()) rules.push("Oil Spills");
-      if (this.isFireEnabled()) rules.push("Grease Fires");
-      if (!this.isRatEnabled() && !this.isOilEnabled() && !this.isFireEnabled()) {
-        rules.push("No Hazards");
-      }
-    }
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = this.career.cozyAssist ? "#059669" : "#78563A";
-    ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(`Kitchen Setup:  ${rules.join("   ·   ")}`, LOGICAL_WIDTH * 0.5, cardY + 566);
-    const touchMode = this.services.input.touch.mode;
-    const touchGrabMode = this.services.input.touch.grabMode;
-    const touchLabel = touchMode === "off" ? "TOUCH PAD: OFF (AUTO ON TAP)" : touchMode === "split-tabletop" ? "TOUCH: 1-DEVICE SPLIT (2P)" : touchMode === "single-p1" ? "TOUCH: 2-PHONE LEFT (P1)" : "TOUCH: 2-PHONE RIGHT (P2)";
-    const subTouchLabel = touchMode === "split-tabletop" ? `GRAB: ${touchGrabMode === "tap-toggle" ? "TAP TO PICK/DROP" : "TRIGGER CLAW (LT/RT)"}` : touchMode === "off" ? "TAP FOR 1-PHONE SPLIT MODE" : `HANDS: ${this.services.input.touch.mirrored ? "MIRRORED" : "STANDARD"}`;
-    drawRoundedRect(
-      ctx,
-      560,
-      725,
-      390,
-      38,
-      11,
-      touchMode === "off" ? "#F1F5F9" : "#ECFEFF",
-      touchMode === "off" ? "#94A3B8" : "#06B6D4",
-      2
-    );
-    ctx.fillStyle = touchMode === "off" ? "#475569" : "#0E7490";
-    ctx.font = '800 14px "Outfit", sans-serif';
-    ctx.fillText(touchLabel, 560 + 195, 745);
-    drawRoundedRect(
-      ctx,
-      970,
-      725,
-      390,
-      38,
-      11,
-      touchMode === "off" ? "#F8FAFC" : "#FFF1F2",
-      touchMode === "off" ? "#CBD5E1" : "#FB7185",
-      2
-    );
-    ctx.fillStyle = touchMode === "off" ? "#64748B" : "#BE123C";
-    ctx.font = '800 14px "Outfit", sans-serif';
-    ctx.fillText(subTouchLabel, 970 + 195, 745);
-    drawRoundedRect(ctx, 540, 774, 310, 70, 16, "#E2E8F0", "#64748B", 3);
-    drawOutlinedText(ctx, `CAREER MAP [${lbl.p1Secondary}]`, 540 + 155, 810, {
-      font: '900 19px "Outfit", sans-serif',
-      fill: "#1E293B"
-    });
-    drawRoundedRect(ctx, 886, 774, 494, 70, 16, "#059669", "#065F46", 3.5);
-    drawOutlinedText(ctx, `START LEVEL ${lvl.level}  [${lbl.p1Primary} / SPACE]`, 886 + 247, 810, {
-      font: '900 22px "Outfit", sans-serif',
-      fill: "#FFFFFF"
-    });
-    ctx.restore();
-  }
+  renderCareerMap(ctx){career(this,ctx)}
+  renderLevelIntro(ctx){brief(this,ctx)}
   triggerEmote(playerId, explicitId, queueNet = true) {
     const id = explicitId && explicitId >= 1 && explicitId <= RAT_EMOTES.length ? explicitId : playerId === 1 ? this.emoteP1Cycle++ % RAT_EMOTES.length + 1 : this.emoteP2Cycle++ % RAT_EMOTES.length + 1;
     const def = RAT_EMOTES.find((e) => e.id === id) ?? RAT_EMOTES[0];
