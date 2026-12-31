@@ -59,7 +59,15 @@ export const shader=material({}, {},0,{
    let uv=vec2f((spot.x+mood-.5)/6.,(spot.y+.5)*.6666667);
    let decal=textureSampleLevel(bistroInk,linearSampler,uv,0.);
    var ink=decal.rgb;
-   if(which==2 && cook>.68 || which>=13 && which<=15){ink=mix(vec3f(1.,.85,.57),decal.rgb,smoothstep(.02,.1,decal.r));}
+   if((which==2 && cook>.5) || (which>=13 && which<=15)){
+     let cream=vec3f(1.,.80,.50);
+     // Rim the eyes instead of reversing eye and catchlight colors.
+     let du=vec2f(.0055,0.);let dv=vec2f(0.,.022);
+     let stroke=max(max(textureSampleLevel(bistroInk,linearSampler,uv+du,0.).a,textureSampleLevel(bistroInk,linearSampler,uv-du,0.).a),max(textureSampleLevel(bistroInk,linearSampler,uv+dv,0.).a,textureSampleLevel(bistroInk,linearSampler,uv-dv,0.).a));
+     s.color=mix(s.color,cream,stroke*.82);
+     s.emissive=mix(s.emissive,cream*.1,stroke);
+     if(mood==5.){ink=cream;}
+   }
    s.color=mix(s.color,ink*.57,decal.a);
    s.emissive=mix(s.emissive,ink*.5,decal.a);
    s.roughness=mix(s.roughness,.89,decal.a);
