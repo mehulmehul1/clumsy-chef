@@ -36,7 +36,7 @@ function hand(side,x,y,z,angle,curl){
  }
 }
 function mascot(g,t){
- const cycle=(t+1.17)%3.72, f=min(1,cycle/1.32), lift=4*f*(1-f), toss=sin(PI*f*2)*.16
+ const cycle=(t+1.6)%3.55, f=min(1,max(0,(cycle-.52)/1.06)), lift=4*f*(1-f)
  let nod=.045+.068*sin(t*2.8)+.19*lift,side=-.11-.26*lift+.1*sin(t*1.1),roll=.11*sin(t*1.76)
  body('coat',1,2,0,.15,0,0,PI)
  let head=body('face',2,2,0,1.38+.042*sin(t*3),.04,nod,PI+side,roll)
@@ -51,9 +51,16 @@ function mascot(g,t){
  const hat=['classic','spicy-bandana','michelin-beret','bandit-cap','gold-crown'].indexOf(g.career.equippedHat)
  body('hat',13+max(0,hat),head,0,.847,.06,-.045,0,-.1+.04*sin(t*3),1,1+lift*.12,1)
  hand(-1,-1.53,1.25+.1*sin(t*3.3),1.04,.34+.26*sin(t*4),.14)
- hand(1,1.26,.85+toss,1.13,-.86,.85)
- piece('turner','souvenir',1,2,1.28,.88+toss,1.00,0,-.05,.02+.075*sin(PI*f*2))
- food('flip',2,2.01-.34*lift,1.52+toss+1.52*lift,1.05,.91,t,f*PI*2,.03)
+ // Compress, snap, release and give under the catch. Both contacts at neutral.
+ const pulse=(a,b)=>cycle<a||cycle>b?0:sin(PI*(cycle-a)/(b-a))
+ const dip=pulse(.04,.52)+.78*pulse(1.58,1.94),snap=pulse(.52,.84),idle=pulse(1.94,3.55)
+ const a=.144*snap-.16*dip+.041*idle,x=1.22,y=1.026+.095*snap-.119*dip+.033*idle,z=1.14
+ arm('hand1s',21,[.8,.63,.03],[1.49,.23,.34]);body('hand1e',24,2,1.49,.23,.34);body('hand1c',20,2,.8,.63,.03)
+ arm('hand1a',25,[1.49,.23,.34],[x+.31*sin(a),y-.31*cos(a),z-.223])
+ piece('turner','souvenir',1,2,x,y,z,0,0,a)
+ const airborne=f>0&&f<1, spin=2*PI*f, lean=airborne?0:a
+ const cx=x+.78*cos(lean)-.72*sin(lean)-.143*lift,cy=(airborne?1.026:y)+.78*sin(lean)+.72*cos(lean)+1.27*lift
+ food('flip',2,cx+.09*sin(lean),cy-.09*cos(spin)*cos(lean),z-.09*sin(spin),.9,0,spin,lean)
  food('plate',12,-.52,0,1.96,.97);burger('b',-.52,.103,1.96,.96,[2,4,6,8],t)
  food('fry',10,.76,0,2.1,.87,-.21);drink('shake',13,-1.74,0,1.85,.86)
  for(let i=0;i<3;i++)food('sauce'+i,19+i,2.26+i*.51,0,1.95-.24*i,1.16,-.46)

@@ -13,11 +13,24 @@ export const shader=material({}, {},0,{fragment:`
 export function mesh(m,lod,t){build(m,g=>{
  const box=(c,x,y,z,w,h,d,b=.015)=>g.color(c).box([x-w/2,y-h/2,z-d/2],[x+w/2,y+h/2,z+d/2],b)
  if(t.souvenir===1){
-  g.roughness(.28).metalness(.55);box('#e3f1fa',.74,.60,0,.85,.055,.84,.024)
-  for(let j=-2;j<=2;j++)box('#526071',.75,.60,j*.14,.55,.059,.056,.021)
-  g.color('#d2dbe5').tube([[-.43,-.46,0],[.2,.24,0],[.33,.58,0],[.51,.60,0]],.065,10)
-  g.metalness(.03).color('#bd3a2b').cylinder([-.48,-.49,0],[.12,.14,0],.114,.1,14)
-  g.color('#ffba35').torus([-.45,-.46,0],[.7,.7,0],.116,.025,14);return
+  g.roughness(.26).metalness(.52)
+  // Slotted blade, with real gaps between the tines
+  for(let j of [-1,1])box('#d5e4f0',.78+j*.334,.6,0,.133,.056,.792,.022)
+  for(let j=-2;j<=2;j++)box('#e1eaf6',.78,.60,j*.17,.58,.055,.11,.02)
+  g.color('#d2dbe5').tube([[.26,.195,0],[.42,.315,0],[.48,.55,0],[.52,.60,0]],.052,14)
+  g.rotate(0,0,Math.atan(.75));g.metalness(.07).color('#712435').cylinder([-.59,0,0],[.43,0,0],.094,.091,20)
+  for(let x of [-.56,-.46,.36,.42])g.color('#ffc75c').torus([x,0,0],[1,0,0],.092,.017,16)
+  // Fist in shaft coordinates: palm behind, knuckles over, thumb opposed
+  g.roughness(.39).color('#ed3066').sphere([0,.017,-.168],[.354,.25,.17],22)
+  for(let j=0;j<4;j++){
+   let x=(j-1.5)*.146,k=j===0?.84:1
+   g.color('#ff4479').tube([[x,.09,-.16],[x,.179*k,-.07],[x,.177*k,.046],[x,.124,.133],[x,.02,.169],[x,-.061,.15]],[.093,.092,.085,.081,.079,.071],14)
+   g.color('#ff5985').sphere([x,-.061,.15],.072,14)
+  }
+  g.color('#fb3970').tube([[.2,-.08,-.143],[.274,-.131,-.04],[.258,-.16,.117],[.17,-.131,.211],[.067,-.095,.241]],.098,16)
+  g.color('#ff7195').sphere([.067,-.095,.241],.098,16)
+  g.rotate(0,0,-Math.atan(.75));g.color('#f6f0ed').cylinder([0,-.375,-.24],[0,-.112,-.17],.189,.216,24)
+  g.color('#ec3265').torus([0,-.298,-.22],[0,1,.27],.2,.035,24);return
  }
  if(t.souvenir===3){g.color('#ffb50e').emissive('#ff9200',.6).torus([0,0,0],[0,1,0],.97,.055,64);for(let i=0;i<12;i++){g.rotate(0,Math.PI/6,0);g.color('#fff2ba').sphere([1.084,.025,0],.045,8)}return}
  // A butcher block, piping the route in mustard between real service plates.
