@@ -5,7 +5,7 @@ import {CHEF_HATS,getTotalCareerStars,getDailySeedKey,getUnlockedHats,CHEF_LEVEL
 export function homeLayout(){
  const ratio=canvas.width/canvas.height,tall=ratio<1.22,w=tall?1000:Math.min(2350,Math.max(1380,1080*ratio)),h=tall?Math.max(1300,Math.min(2170,1000/ratio)):1080
  const panel=tall?w:Math.min(839,w*.456),margin=panel*.084,wide=panel-2*margin,gap=18
- const d=tall?Math.min(138,h*.082):120,cy=tall?h*.575:494
+ const d=tall?Math.min(138,h*.082):120,cy=tall?h*.613:512
  const cards=[[margin,cy,wide,d],...[0,1,2].map(j=>[margin+j*(wide+gap)/3,cy+d+23,(wide-2*gap)/3,d*.906])]
  const pills=[0,1,2,3].map(i=>[margin+(i%2)*(wide+gap)/2,cy+d*1.906+61+Math.floor(i/2)*d*.704,(wide-gap)/2,d*.58]);return {w,h,tall,panel,cards,pills}
 }
@@ -65,11 +65,18 @@ export function home(g,c){let {w,h,tall,panel,cards,pills}=homeLayout(),p=g.serv
  c.fillStyle=lemon;c.fillRect(-6,0,8,h);c.fillStyle='#1d595a';c.fillRect(-41,0,35,h)
  c.fillStyle='#307171';for(let i=0;i<h/18;i++)c.fillRect(-41+i%2*17,18*i,17,18)
  c.restore()
- const x=panel*.48;badge(c,x,tall?h*.109:248,tall?515:panel*.835,tall?h*.184:383,t)
+ const x=panel*.48;badge(c,x,tall?h*.109:204,tall?515:panel*.77,tall?h*.184:328,t)
  flourish(c,x,tall?h*.11:230,tall?.59:.89)
+ // A single pad shared by the two paw colours
+ c.save();c.translate(panel*.5,tall?h*.576:433);let sc=tall?Math.min(1.21,h/1380):panel/820;c.scale(sc,sc)
+ c.translate(-266,0)
+ for(let side of [-1,1]){c.save();c.scale(side,1);c.fillStyle=side<0?'#56e4f4':'#ff759b';c.fill(new Path2D('M1 -26H30Q46 -26 49 -10L57 21Q59 41 42 35L23 17H1Z'));c.fillStyle=deep;c.beginPath();c.arc(22,-5,11,0,Math.PI*2);c.fill();c.restore()}
+ c.fillStyle=cream;c.fill(new Path2D('M0 7L-8 -2C-13 -11 -3 -14 0 -8C3 -14 13 -11 8 -2Z'))
+ title(c,'Scoot closer. Share one controller.',323,-19,35,507,cream)
+ title(c,'2 players',134,19,28,137,'#72ecff');title(c,'One stick each',313,19,28,186,lemon);title(c,'One paw each',508,19,28,182,'#ff90ad');c.restore()
  const count=Object.values(g.career.stats).filter(a=>a.completed).length
  const focus=g.focus>=0?g.focus:homePress(p),hat=CHEF_HATS.find(a=>a.id===g.career.equippedHat),muted=g.services.audio.isMuted
- const tags=['Career','Endless','Daily','Co-op',hat.name,'Cozy: '+(g.career.cozyAssist?'On':'Off'),'How to play',muted?'Sound off':'Sound on']
+ const tags=['Career','Endless','Daily','Online',hat.name,'Cozy: '+(g.career.cozyAssist?'On':'Off'),'How to play',muted?'Sound off':'Sound on']
  for(let [i,r] of [...cards,...pills].entries()){
   let [a,b,d,e]=r,on=focus===i,active=on&&p.isDown,base=i===0,cx=a+d*.5,cy=b+e*.5+(active?4:on?-4:0)
   if(i<4){let color=base?lemon:on?'#ffcf66':cream;c.save();c.translate(0,active?6:0);keycap(c,r,on&&!active,color);c.restore()
