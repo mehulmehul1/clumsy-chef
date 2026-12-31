@@ -42,11 +42,11 @@ function chef(g,left,right){
  for(const item of g.items){const n=item.vx**2+item.vy**2;if(n>speed){speed=n;tx=X(item.x);tz=Z(item.y)}}
  lookX=mix(lookX,tx,dt*8);lookZ=mix(lookZ,tz,dt*8)
  turn=mix(turn,clamp((chefX-lookX)*.08,-.32,.32),7*dt)
- const aimX=clamp((chefX-lookX)*.016,-.052,.052),aimY=clamp((lookZ-2)*-.01,-.039,.039)
+ const aimX=clamp((chefX-lookX)*.010,-.026,.026),aimY=clamp(lookZ*.003,-.009,.009)
  const coatYaw=clamp((left.y-right.y)*.0008,-.32,.32)
  part('coat',1,1,chefX,.033+bob*.5,4.67-lean*.2,0,coatYaw)
- // Pitch the face towards the high camera; the toque still perches behind the ears.
- const head=part('face',2,1,chefX,1.152+bob,4.632-lean*.24,1.804+.024*sin(clock*3.2),PI+turn,dizzy?.13*sin(clock*8):0)
+ // Center the gaze on the viewer, not above the upper eyelid.
+ const head=part('face',2,1,chefX,1.152+bob,4.485-lean*.20,1.445+.014*sin(clock*3.2),PI+turn,dizzy?.13*sin(clock*8):0)
  part('nose',4,head,0,.157+spring('twitch',.014*sin(clock*15),260,15),-1.006)
  part('mouth',sweat||dizzy?9:8,head,0,-.083,-.972)
  blink-=dt
@@ -57,7 +57,7 @@ function chef(g,left,right){
   part('ear'+s,3,head,.877*s,.842-.375*ear,.073,.154,-s*.25,-s*ear,.996,.987,1)
   part('white'+s,5,head,.289*s,.366,-.703,0,0,0,1,lid,1)
   const moodEye=star||dizzy
-  part('pupil'+s,star?10:dizzy?11:6,head,.289*s+(moodEye?0:aimX),.366+(moodEye?0:aimY*lid),-.846,0,0,moodEye?-s*clock*(star?5:7):0,1,lid,1)
+  part('pupil'+s,star?10:dizzy?11:6,head,.289*s+(moodEye?0:aimX),.366+(moodEye?0:(aimY-.009)*lid),-.846,0,0,moodEye?-s*clock*(star?5:7):0,1,lid,1)
   part('brow'+s,7,head,.31*s,star?.677:sweat?.573:.626,-.727,0,0,s*(star?-.25:sweat?.3:dizzy?.2:-.12))
  }
  for(let i=0;i<3;i++){

@@ -6,3 +6,4 @@ Two players share a chef; one player can steer both hands. Open Career, choose a
 2026-12-31 — Spawn friends join through Invite instead of a separate signaling service and room codes. Guests can take either paw; the host runs physics and keeps career credit. No external account or cross-site save import. The original project’s browser asset inspector is a development utility rather than a shift.
 2026-12-31 — Creator specified full 3D only. Retire the interim 2D view. The kitchen stays in perspective with real meshes even behind the original HUD and menus.
 2026-12-31 — Creator asked for upgraded home graphics and UI. Original chef and dual-paw colors lead the illustrated marquee. The single burger ticket shows actual layer order, with a first-plate prompt and live keycap strips.
+2026-12-31 — The chef was staring above the viewer in the supplied screenshot. Lowered chin angle, centered irises and constrained eye tracking while keeping the head responsive to action.
