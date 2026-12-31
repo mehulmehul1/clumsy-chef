@@ -143,7 +143,7 @@ class PauseOverlay {
       word(c,k?'P2   RIGHT':'P1   LEFT',x+233,316,31);
       bindings(c,i,k,x+9,405,388,78);
     }
-    word(c,touch?'Tap Controls for the station guide':i.status.connected?i.status.name:'Hold to grab. Release to drop.',1277,724,27,'#934339',792);
+    word(c,touch?'Tap Controls for more help.':i.status.connected?i.status.name:'Hold to grab. Release to drop.',1277,724,27,'#934339',792);
     guide(c,i,834);
     word(c,touch?'Tap an option to continue':'↑ ↓   Choose      •      SPACE   Select      •      M   Mute      •      ESC / P   Resume',960,1024,25,cream);
     c.restore();
@@ -158,6 +158,7 @@ export function line(c,p,color=ink,n=5,bg){c.beginPath();c.moveTo(p[0],p[1]);for
 export function word(c,s,x,y,size,color=ink,w=1800,align='center',outline=0){
   c.font=`900 ${size}px system-ui, sans-serif`; c.textAlign=align;c.textBaseline='middle';
   if(outline){c.lineWidth=outline;c.strokeStyle=ink;c.strokeText(s,x,y+6,w);c.strokeText(s,x,y,w)}
+  if(size>=23){c.lineWidth=size*(size>=30?.059:.028);c.strokeStyle=color;c.strokeText(s,x,y,w)}
   c.fillStyle=color;c.fillText(s,x,y,w);
 }
 export function begin(c,t,title){
@@ -197,7 +198,7 @@ export function bindings(c,i,k,x,y,w,gap){
   const labels=['Move','Grab & pour',k?'Flip / bell / toss':'Chop / spread / toss','Cheer'];
   for(let j=0;j<4;j++){
     let cy=y+j*gap,kw=w*.415,down=[Math.hypot(p.moveX,p.moveY)>.35,p.primary.pressed,p.secondary.pressed,p.taunt.pressed][j];
-    let text=t?['Stick','Grab','Action','Cheer'][j]:pad?extras[j]+'  •  '+names[j]:names[j];
+    let text=t?['Drag',i.touch.getButtonSpecs().find(b=>b.player===k+1&&b.role==='primary')?.label??'PICK','ACT','HI!'][j]:pad?extras[j]+'  •  '+names[j]:names[j];
     word(c,labels[j],x,cy,26,ink,w-kw-18,'left');
     rect(c,x+w-kw,cy-20,kw,46,13,ink);rect(c,x+w-kw,cy-24,kw,45,13,down?gold:k?'#ffc2c0':'#b1f9eb',ink,3);
     word(c,text,x+w-kw/2,cy-1,24,ink,kw-18);
