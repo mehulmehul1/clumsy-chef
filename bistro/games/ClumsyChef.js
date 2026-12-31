@@ -6556,342 +6556,138 @@ class ClumsyChef {
   renderOnlineLobby(ctx) {
     this.net.draw(ctx);
   }
+  // Printed specials and till receipts share enamel trim and candy buttons.
+  tillArt(c) {
+    const ink='#39182a', vanilla='#fff7df', cherry='#cf2043', mint='#78efcd', sun='#ffce29';
+    c.lineJoin=c.lineCap='round'; c.textBaseline='middle';
+    const box=(x,y,w,h,r,f,k=null,n=5)=>drawRoundedRect(c,x,y,w,h,r,f,k,n);
+    const grad=(y,h,a,b)=>{const g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,a);g.addColorStop(1,b);return g};
+    const label=(t,x,y,n,f=ink,w=1500,align='center',outline=0)=>{
+      c.font=`900 ${n}px system-ui, sans-serif`;c.textAlign=align;c.fillStyle=f;
+      if(outline){c.strokeStyle=ink;c.lineWidth=outline;c.strokeText(t,x,y,w)}
+      c.fillText(t,x,y,w);
+    };
+    const finish=(f,n)=>{if(f){c.fillStyle=f;c.fill()}if(n){c.strokeStyle=ink;c.lineWidth=n;c.stroke()}};
+    const oval=(x,y,w,h,f,n=0)=>{c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);finish(f,n)};
+    const poly=(v,f,n=0)=>{c.beginPath();for(let i=0;i<v.length;i+=2)c.lineTo(v[i],v[i+1]);c.closePath();finish(f,n)};
+    const spark=(x,y,r,f)=>poly([x,y-r,x+r*.28,y-r*.24,x+r*.8,y,x+r*.28,y+r*.24,x,y+r,x-r*.28,y+r*.24,x-r*.8,y,x-r*.28,y-r*.24],f);
+    const checks=(x,y,w)=>{for(let i=0;i<w;i+=12) for(let j=0;j<2;j++)box(x+i,y+j*12,12,12,0,(i/12+j)%2?'#fff9de':'#ff7982')};
+    const button=(x,y,w,h,t,type)=>{
+      const ptr=this.services.input.pointer,hot=ptr.isInside&&pointInRect(ptr.x,ptr.y,x,y,w,h);
+      const [hi,lo,shade]=type===2?['#ffed78','#ffbf09','#e67a18']:type===1?['#a5ffda','#43debe','#128979']:['#fffdf0','#ffdfae','#ce896b'];
+      box(x,y+3,w,h,22,shade,ink,7); if(hot)y-=4;
+      box(x,y,w,h-6,21,grad(y,h,hi,lo),ink,5);
+      box(x+18,y+6,w-36,6,3,'#ffffff94');
+      label(t,x+w/2-(type===2?16:0),y+h/2-1,29,ink,w-(type===2?85:34));
+      if(type===2){const l=x+w-47,m=y+h/2-2;poly([l-7,m-14,l+4,m-14,l+18,m,l+4,m+14,l-7,m+14,l+5,m],ink)}
+    };
+    const ease=1-(1-this.overlayAnim)**3;
+    c.globalAlpha=ease;
+    const bg=c.createRadialGradient(960,460,100,960,460,1120);bg.addColorStop(0,'#ae2139ee');bg.addColorStop(1,'#260f22ee');c.fillStyle=bg;c.fillRect(0,0,1920,1080);
+    for(let side of [-1,1]) for(let i=0;i<14;i++){
+      c.save();c.translate(960+side*(660+(i*89%248)),100+i*69);c.rotate(i*.75*side);
+      const color=[sun,mint,'#ff6376',vanilla][i%4];if(i%3)spark(0,0,10+i%4*5,color);else box(-7,-14,14,28,4,color);c.restore();
+    }
+    return {ink,vanilla,cherry,mint,sun,box,grad,label,oval,poly,spark,checks,button};
+  }
+  specialIcon(c,id,art) {
+    const {ink,vanilla,cherry,mint,sun,box,grad,oval,poly,spark}=art;
+    c.save();c.rotate(-.11);
+    oval(0,7,68,68,ink);oval(0,0,68,68,grad(-68,136,'#fff095','#ffb838'),6);
+    oval(0,0,58,58,'#fffae2');oval(1,40,42,7,'#dfad85');
+    if(id==='turbo-burners'){
+      c.beginPath();c.moveTo(-5,41);c.bezierCurveTo(-62,29,-27,-7,-30,-19);c.lineTo(-13,-8);c.quadraticCurveTo(4,-33,-5,-49);c.quadraticCurveTo(24,-43,24,-9);c.lineTo(33,-21);c.bezierCurveTo(48,5,43,42,-5,41);finishFlame();
+      function finishFlame(){c.fillStyle='#ff5234';c.fill();c.strokeStyle=ink;c.lineWidth=6;c.stroke()}
+      oval(2,22,16,17,sun);poly([-13,17,8,-11,16,17],sun);
+    }else if(id==='wide-platter'||id==='rat-bait-bell'){
+      const plate=id==='wide-platter',f=plate?mint:sun;
+      oval(0,-32,11,10,f,5);oval(0,8,36,35,grad(-28,65,'#fffaca',f),6);
+      box(-43,11,86,14,7,f,ink);box(-16,-15,8,17,4,'#fff');
+      if(plate)oval(0,25,56,10,'#88bddd',5);else box(-48,23,96,13,6,cherry,ink);
+      spark(31,-26,19,cherry);
+    }else if(id==='twin-fryer'){
+      for(let i=-2;i<=2;i++){c.save();c.rotate(.14*i);box(i*13-7,-44+Math.abs(i)*5,15,65,4,sun,ink,4);c.restore()}
+      poly([-40,-9,0,2,40,-9,31,40,-31,40],cherry,6);oval(0,19,14,14,sun,3);spark(0,19,10,'white');
+    }else if(id==='express-belt'){
+      box(-48,6,96,33,17,mint,ink);for(let x of [-29,0,29])oval(x,22,8,8,vanilla,4);
+      for(let x of [-29,1])poly([x,-34,x+14,-34,x+31,-19,x+14,-4,x,-4,x+15,-19],cherry,5);
+    }else if(id==='non-stick'){
+      c.rotate(-.54);box(-28,-6,85,16,7,cherry,ink);oval(-13,5,34,34,'#60506f',6);oval(-15,2,23,21,vanilla);oval(-9,-2,11,11,sun);spark(31,-24,17,'#09ac94');
+    }else{
+      oval(0,0,43,43,'#e36737',6);oval(0,-4,35,35,'#ffac59',4);
+      poly([0,-30,-20,3,-3,3,-9,28,21,-8,6,-8,14,-30],vanilla,4);
+    }
+    spark(-69,-30,19,ink);spark(-69,-30,13,'white');spark(68,19,16,ink);spark(68,19,10,'white');c.restore();
+  }
   renderUpgradeDraft(ctx) {
-    const ease = 1 - Math.pow(1 - this.overlayAnim, 3);
-    ctx.save();
-    ctx.fillStyle = `rgba(14, 8, 6, ${0.86 * ease})`;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    drawOutlinedText(ctx, `SHIFT ${this.runShift - 1} CLEARED! PICK A KITCHEN UPGRADE`, LOGICAL_WIDTH * 0.5, 175, {
-      font: '900 44px "Outfit", sans-serif',
-      fill: "#FEF08A"
+    ctx.save();const art=this.tillArt(ctx),{ink,vanilla,mint,cherry,sun,box,label,grad,checks,button}=art;
+    box(731,64,458,64,30,mint,ink,7);label(`SHIFT ${this.runShift-1} CLEARED!`,960,98,34);
+    label('Pick an upgrade',960,196,96,vanilla,1250,'center',16);
+    label(`$${this.runScoreCumulative} banked   •   Next: ${this.runMode==='daily'?'Daily':'Endless'} shift ${this.runShift}`,960,277,30,'#ffd79a');
+    const benefits={
+      'turbo-burners':['+22% grill speed','Cook patties faster.'],
+      'wide-platter':['+28 px stack range','Land layers more easily.'],
+      'express-belt':['+35% belt speed','Send plates out faster.'],
+      'copper-fever':['+1 streak charge','On passes and serves.'],
+      'rat-bait-bell':['Scare off the rat','Ring the bell to chase it off.'],
+      'non-stick':['Less slippery oil','Puddles dry up faster.'],
+      'twin-fryer':['+35% fry speed','Get crispy fries faster.']
+    };
+    this.draftChoices.forEach((u,i)=>{
+      const x=960+(i-(this.draftChoices.length-1)*.5)*396,ptr=this.services.input.pointer;
+      const focus=i===this.selectedDraftIdx,hot=ptr.isInside&&pointInRect(ptr.x,ptr.y,x-180,350,360,430);
+      if(focus||hot)box(x-190,338,380,460,43,focus?sun:mint,ink,7);
+      box(x-180,360,360,430,34,'#c47b5d',ink,7);
+      box(x-180,350,360,430,34,grad(350,430,'#fffef0','#ffe7bb'),ink,7);
+      box(x-175,355,350,116,30,cherry);box(x-175,400,350,70,0,cherry);checks(x-174,446,348);
+      ctx.save();ctx.translate(x,427);this.specialIcon(ctx,u.id,art);ctx.restore();
+      label(u.title,x,535,35,ink,326);label(`LEVEL ${(this.runUpgrades[u.id]??0)+1} / ${u.maxStacks}`,x,575,21,cherry);
+      const [main,desc]=benefits[u.id];label(main,x,620,30,'#006d60',320);label(desc,x,656,23,ink,318);
+      button(x-143,690,286,68,'Equip',focus||hot?2:1);
     });
-    ctx.fillStyle = "#CBD5E1";
-    ctx.font = '700 21px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(
-      `Total Bank: $${this.runScoreCumulative}   ·   Up Next: ${this.runMode === "daily" ? "Daily" : "Endless"} Shift ${this.runShift}   ·   Click or Press [A/D + Space]`,
-      LOGICAL_WIDTH * 0.5,
-      235
-    );
-    const cardW = 360;
-    const cardH = 430;
-    const gap = 36;
-    const totalW = this.draftChoices.length * cardW + Math.max(0, this.draftChoices.length - 1) * gap;
-    const startX = (LOGICAL_WIDTH - totalW) * 0.5;
-    const cardY = 350;
-    this.draftChoices.forEach((u, idx) => {
-      const cx = startX + idx * (cardW + gap);
-      const selected = idx === this.selectedDraftIdx;
-      const curStacks = this.runUpgrades[u.id] ?? 0;
-      drawRoundedRect(ctx, cx + 8, cardY + 12, cardW, cardH, 24, "rgba(0,0,0,0.45)");
-      drawRoundedRect(
-        ctx,
-        cx,
-        cardY,
-        cardW,
-        cardH,
-        24,
-        selected ? "#261813" : "#1B110E",
-        selected ? "#FFFFFF" : u.color,
-        selected ? 4.5 : 2.5
-      );
-      drawRoundedRect(ctx, cx + cardW * 0.5 - 78, cardY + 34, 156, 36, 10, u.color);
-      ctx.fillStyle = "#0F172A";
-      ctx.font = '900 15px "Outfit", sans-serif';
-      ctx.fillText(`${u.badge} · LV ${curStacks + 1}/${u.maxStacks}`, cx + cardW * 0.5, cardY + 52);
-      drawOutlinedText(ctx, u.title.toUpperCase(), cx + cardW * 0.5, cardY + 135, {
-        font: '900 28px "Outfit", sans-serif',
-        fill: "#FFFFFF"
-      });
-      this.drawWrappedText(
-        ctx,
-        u.desc,
-        cx + cardW * 0.5,
-        cardY + 238,
-        cardW - 56,
-        30,
-        '700 20px "Plus Jakarta Sans", sans-serif',
-        "#E2E8F0"
-      );
-      drawRoundedRect(ctx, cx + 44, cardY + 346, cardW - 88, 52, 14, u.color);
-      ctx.fillStyle = "#0F172A";
-      ctx.font = '900 18px "Outfit", sans-serif';
-      ctx.fillText("EQUIP UPGRADE →", cx + cardW * 0.5, cardY + 373);
-    });
+    label('Choose one for the rest of this run',960,875,36,vanilla);
+    label('Tap a card    •    A / D   Browse    •    Space   Equip',960,936,26,mint);
     ctx.restore();
   }
   renderLevelComplete(ctx) {
-    const ease = 1 - Math.pow(1 - this.overlayAnim, 3);
-    const rollEase = 1 - Math.pow(1 - Math.min(1, this.receiptRoll), 3);
-    const lbl = this.services.input.getButtonLabels();
-    const lvl = this.currentLevel;
-    const stars = this.levelStarsEarned;
-    const hasLegend = stars >= 4;
-    const hasNext = this.levelPassed && lvl.level < CHEF_LEVELS.length;
-    const nextCfg = hasNext ? getLevelConfig(lvl.level + 1) : null;
-    ctx.save();
-    ctx.fillStyle = `rgba(14, 8, 6, ${0.84 * ease})`;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-    const recW = 920;
-    const recX = (LOGICAL_WIDTH - recW) * 0.5;
-    const recTop = 36;
-    const fullRecH = 852;
-    const visibleH = Math.max(80, fullRecH * rollEase);
-    drawRoundedRect(ctx, recX - 28, recTop - 16, recW + 56, 26, 10, "#334155", "#0F172A", 3);
-    drawRoundedRect(ctx, recX - 10, recTop - 6, recW + 20, 10, 4, "#09090D");
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(recX - 40, recTop, recW + 80, visibleH + 30);
-    ctx.clip();
-    const paperY = recTop + (visibleH - fullRecH);
-    const paperH = fullRecH;
-    const zig = 16;
-    const buildReceiptPath = (ox, oy) => {
-      ctx.beginPath();
-      ctx.moveTo(recX + ox, paperY + oy);
-      ctx.lineTo(recX + recW + ox, paperY + oy);
-      ctx.lineTo(recX + recW + ox, paperY + paperH - zig + oy);
-      const teeth = Math.floor(recW / (zig * 2));
-      const stepW = recW / teeth;
-      for (let i = teeth; i > 0; i--) {
-        const rx = recX + i * stepW + ox;
-        ctx.lineTo(rx - stepW * 0.5, paperY + paperH + oy);
-        ctx.lineTo(rx - stepW, paperY + paperH - zig + oy);
-      }
-      ctx.closePath();
-    };
-    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-    buildReceiptPath(8, 12);
-    ctx.fill();
-    const paperGrad = createLinearGrad(ctx, recX, paperY, recX, paperY + paperH, [
-      { offset: 0, color: "#FFFDF7" },
-      { offset: 0.75, color: "#FAF2E1" },
-      { offset: 1, color: "#F3E6CC" }
-    ]);
-    ctx.fillStyle = paperGrad;
-    ctx.strokeStyle = "#C9B38C";
-    ctx.lineWidth = 2.5;
-    buildReceiptPath(0, 0);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "rgba(140, 108, 72, 0.045)";
-    for (let gy = paperY + 18; gy < paperY + paperH - 22; gy += 14) {
-      ctx.fillRect(recX + 18, gy, recW - 36, 2);
+    ctx.save();const {ink,vanilla,mint,cherry,sun,box,label,grad,checks,button,poly,spark}=this.tillArt(ctx);
+    const career=this.runMode==='career',level=this.currentLevel,win=this.levelPassed,stars=this.levelStarsEarned;
+    const next=career&&win&&level.level<CHEF_LEVELS.length?getLevelConfig(level.level+1):null;
+    const roll=1-(1-this.receiptRoll)**3,lbl=this.services.input.getButtonLabels();
+    ctx.save();ctx.translate(0,-(1-roll)*840);
+    box(436,56,1048,819,46,'#bd735b',ink,10);
+    box(436,41,1048,819,46,grad(41,819,'#fffef3','#ffebcb'),ink,9);
+    box(440,46,1040,156,42,grad(46,156,'#ff4a54','#bf1138'));box(440,123,1040,65,0,'#bf1138');checks(444,178,1032);
+    label(career?`LEVEL ${level.level}   /   ${level.title.toUpperCase()}`:`${this.runMode.toUpperCase()}   /   SHIFT ${this.runShift}`,960,81,26,'#fff19f',940);
+    label(win?(stars>=4?'Culinary legends!':level.level===CHEF_LEVELS.length?'Master chefs!':'Shift complete!'):career?'So close, chef!':'Run complete!',960,137,69,vanilla,940,'center',11);
+    const count=stars>=4?4:3;
+    for(let i=0;i<count;i++){
+      const t=Math.min(1,Math.max(0,(this.receiptRoll-.22-i*.15)*3)),k=i<stars?t+.58*Math.sin(t*Math.PI):1;
+      const off=i-(count-1)/2;ctx.save();ctx.translate(702+off*113,291+Math.abs(off)*14);ctx.rotate(off*.15);ctx.scale(k,k);
+      let points=[];for(let n=0;n<10;n++){let r=n%2?31:56;points.push(r*Math.sin(n*Math.PI/5),-r*Math.cos(n*Math.PI/5))}
+      ctx.translate(0,7);poly(points,i<stars?'#ed7926':'#c9927b',7);ctx.translate(0,-7);poly(points,i<stars?grad(-50,90,'#fff990',i===3?mint:'#ffb400'):'#ecd4b4',7);
+      if(i<stars){spark(-13,-9,15,'white');spark(41,-39,13,'#ffb513')}ctx.restore();
     }
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#78563A";
-    ctx.font = '800 15px "JetBrains Mono", monospace';
-    ctx.fillText(
-      `*** LE CLUMSY CHEF BISTRO · SHIFT RECEIPT #${String(lvl.level).padStart(2, "0")} ***`,
-      LOGICAL_WIDTH * 0.5,
-      paperY + 38
-    );
-    drawOutlinedText(
-      ctx,
-      this.levelPassed ? hasLegend ? "CULINARY LEGENDS!" : lvl.level === CHEF_LEVELS.length ? "MICHELIN MASTER CHEFS!" : `SHIFT COMPLETE — LVL ${lvl.level}` : "SHIFT ENDED — TRY AGAIN!",
-      LOGICAL_WIDTH * 0.5,
-      paperY + 82,
-      {
-        font: '900 40px "Outfit", sans-serif',
-        fill: this.levelPassed ? "#2B1810" : "#991B1B"
-      }
-    );
-    ctx.fillStyle = "#7C2D12";
-    ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(
-      `Level ${lvl.level}: ${lvl.title}  ·  ${lvl.kind === "goal" ? "Relaxed Goal" : "Timed Rush"}`,
-      LOGICAL_WIDTH * 0.5,
-      paperY + 118
-    );
-    if (this.isNewRecord && this.levelPassed) {
-      const stampBlink = 0.78 + 0.22 * Math.sin(this.elapsed * 10);
-      ctx.save();
-      ctx.translate(recX + recW - 134, paperY + 96);
-      ctx.rotate(0.18);
-      ctx.scale(stampBlink, stampBlink);
-      drawRoundedRect(ctx, -96, -24, 192, 48, 8, "rgba(220, 38, 38, 0.12)", "#DC2626", 3.5);
-      ctx.fillStyle = "#DC2626";
-      ctx.font = '900 20px "Outfit", sans-serif';
-      ctx.fillText("★ NEW RECORD! ★", 0, 1);
-      ctx.restore();
+    label(!career?'RUN TOTAL':this.isNewRecord?'NEW RECORD!':'TOTAL TIPS',1205,253,26,cherry);
+    label('$'+(career?this.score:this.runScoreCumulative),1205,314,76,'#007663',390);
+    const sub=!career?`${Math.max(0,this.runShift-1)} shifts cleared   •   Last shift: $${this.score}`:this.newlyUnlockedLevel?`Unlocked level ${this.newlyUnlockedLevel}: ${getLevelConfig(this.newlyUnlockedLevel).title}`:!win?(level.kind==='goal'?`Serve ${level.goalCount} dishes to clear this shift`:`First star at $${level.starThresholds[0]}`):stars<3?`Next star at $${level.starThresholds[stars]}   •   Best $${this.career.stats[level.level]?.bestScore??this.score}`:stars===3?`Secret fourth star at $${Math.round(level.starThresholds[2]*1.4)}`:'Bistro perfection!';
+    label(sub,960,389,27,cherry,930);
+    const rows=[['Dishes served',this.dishesServed],['Alley-oop catches',this.alleyOops],['Best fever combo',this.highestFever+'×'],['Team passes',this.teamworkPasses],['Hand slaps',this.handSlaps],['Fires put out',this.firesExtinguished],['Rats bonked',this.ratsSlapped],['Floor drops',this.floorDrops]];
+    for(let i=0;i<8;i++){
+      const x=i<4?506:1000,y=458+i%4*40;
+      label(rows[i][0],x,y,26,ink,306,'left');label(rows[i][1],x+410,y,30,'#007663',94,'right');
     }
-    const starDisplayCount = hasLegend ? 4 : 3;
-    const starGap = hasLegend ? 96 : 104;
-    for (let s = 0; s < starDisplayCount; s++) {
-      const earned = s < stars;
-      const delay = 0.25 + s * 0.14;
-      const animT = Math.max(0, Math.min(1, (this.receiptRoll - delay) / 0.28));
-      const bounce = earned ? animT < 1 ? 0.2 + Math.sin(animT * Math.PI * 0.65) * 1.15 : 1 + Math.sin(this.elapsed * 4.5 + s) * 0.07 : 1;
-      const sx = LOGICAL_WIDTH * 0.5 + (s - (starDisplayCount - 1) * 0.5) * starGap;
-      const sy = paperY + 186;
-      ctx.save();
-      ctx.translate(sx, sy);
-      ctx.scale(bounce, bounce);
-      if (s === 3 && earned) {
-        drawAdditiveGlow(ctx, 0, 0, 56, "#38BDF8", 0.48);
-        this.drawTinyStar(ctx, 0, 0, 36, "#38BDF8");
-      } else {
-        if (earned) drawAdditiveGlow(ctx, 0, 0, 44, PALETTE.gold, 0.28);
-        this.drawTinyStar(ctx, 0, 0, 32, earned ? PALETTE.gold : "#CBD5E1");
-      }
-      ctx.restore();
-    }
-    if (hasLegend) {
-      ctx.fillStyle = "#0284C7";
-      ctx.font = '900 14px "Outfit", sans-serif';
-      ctx.fillText('✦ SECRET 4TH "CULINARY LEGENDS" STAR UNLOCKED! ✦', LOGICAL_WIDTH * 0.5, paperY + 232);
-    }
-    const drawDottedLine = (ly) => {
-      ctx.save();
-      ctx.strokeStyle = "#B8A07A";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([7, 7]);
-      ctx.beginPath();
-      ctx.moveTo(recX + 52, ly);
-      ctx.lineTo(recX + recW - 52, ly);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
-    };
-    drawDottedLine(paperY + 252);
-    const leftItems = [
-      ["Dishes Served", `${this.dishesServed}`, "#059669"],
-      ["Alley-Oop Catches", `${this.alleyOops}`, "#D97706"],
-      ["Highest Fever Combo", `${this.highestFever}x`, "#C2410C"],
-      ["Teamwork Passes", `${this.teamworkPasses}`, "#0284C7"]
-    ];
-    const rightItems = [
-      ["Hand Slaps", `${this.handSlaps}`, "#DC2626"],
-      ["Fires Extinguished", `${this.firesExtinguished}`, "#EA580C"],
-      ["Rats Bonked", `${this.ratsSlapped}`, "#7C3AED"],
-      ["Floor Drops", `${this.floorDrops}`, "#64748B"]
-    ];
-    const col1L = recX + 64;
-    const col1R = recX + recW * 0.5 - 28;
-    const col2L = recX + recW * 0.5 + 28;
-    const col2R = recX + recW - 64;
-    for (let r = 0; r < leftItems.length; r++) {
-      const ry = paperY + 286 + r * 36;
-      const [lName, lVal, lCol] = leftItems[r];
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#3E2723";
-      ctx.font = '700 18px "JetBrains Mono", monospace';
-      ctx.fillText(lName, col1L, ry);
-      ctx.textAlign = "right";
-      ctx.fillStyle = lCol;
-      ctx.font = '900 20px "JetBrains Mono", monospace';
-      ctx.fillText(lVal, col1R, ry);
-      const [rName, rVal, rCol] = rightItems[r];
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#3E2723";
-      ctx.font = '700 18px "JetBrains Mono", monospace';
-      ctx.fillText(rName, col2L, ry);
-      ctx.textAlign = "right";
-      ctx.fillStyle = rCol;
-      ctx.font = '900 20px "JetBrains Mono", monospace';
-      ctx.fillText(rVal, col2R, ry);
-    }
-    drawDottedLine(paperY + 422);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#492023";
-    ctx.font = '900 26px "JetBrains Mono", monospace';
-    ctx.fillText("TOTAL TIPS EARNED", col1L, paperY + 462);
-    ctx.textAlign = "right";
-    drawOutlinedText(ctx, `$${this.score}`, col2R, paperY + 462, {
-      font: '900 38px "JetBrains Mono", monospace',
-      fill: this.levelPassed ? "#059669" : "#DC2626",
-      align: "right"
-    });
-    const subLine = this.newlyUnlockedLevel ? `★ Unlocked Level ${this.newlyUnlockedLevel}: ${getLevelConfig(this.newlyUnlockedLevel).title}!` : !this.levelPassed ? `Goal was $${lvl.starThresholds[0]} for 1 Star — give it another shot!` : stars < 3 ? `Next Star at $${lvl.starThresholds[stars]} · Best $${this.career.stats[lvl.level]?.bestScore ?? this.score}` : stars === 3 ? `Secret 4th Legend Star at $${Math.round(lvl.starThresholds[2] * 1.4)} · Saved to Career` : "Absolute Bistro Perfection! Saved to Career";
-    ctx.textAlign = "center";
-    ctx.fillStyle = this.newlyUnlockedLevel ? "#059669" : "#78563A";
-    ctx.font = '800 16px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(subLine, LOGICAL_WIDTH * 0.5, paperY + 502);
-    drawRoundedRect(ctx, recX + 54, paperY + 528, recW - 108, 120, 14, "#FEF3C7", "rgba(180, 83, 9, 0.35)", 2);
-    ctx.fillStyle = "#B45309";
-    ctx.font = '900 13px "Outfit", sans-serif';
-    ctx.textAlign = "center";
-    ctx.fillText("THE BISTRO GAZETTE — COUPLE CRITIC REVIEW", LOGICAL_WIDTH * 0.5, paperY + 550);
-    this.drawWrappedText(
-      ctx,
-      this.reviewQuote,
-      LOGICAL_WIDTH * 0.5,
-      paperY + 586,
-      recW - 160,
-      27,
-      '700 19px "Plus Jakarta Sans", sans-serif',
-      "#451A03"
-    );
-    if (nextCfg) {
-      drawRoundedRect(ctx, recX + 54, paperY + 664, recW - 108, 52, 12, "#ECFDF5", "#6EE7B7", 2);
-      ctx.fillStyle = "#065F46";
-      ctx.font = '900 17px "Outfit", sans-serif';
-      ctx.textAlign = "center";
-      const nextExtra = nextCfg.unlockBadge ? `  ·  ${nextCfg.unlockBadge}` : "";
-      ctx.fillText(
-        `UP NEXT — LEVEL ${nextCfg.level}: ${nextCfg.title.toUpperCase()}${nextExtra}`,
-        LOGICAL_WIDTH * 0.5,
-        paperY + 691
-      );
-    }
-    const barX = recX + 120;
-    const barY = paperY + 734;
-    const barW = recW - 240;
-    const barH = 42;
-    const holdRatio = Math.max(0, Math.min(1, this.rematchHoldTimer / 0.65));
-    drawRoundedRect(ctx, barX, barY, barW, barH, 12, "#EDE0C8", "#C9B38C", 2);
-    if (holdRatio > 0.01) {
-      drawRoundedRect(ctx, barX + 3, barY + 3, (barW - 6) * holdRatio, barH - 6, 9, "#10B981");
-    }
-    ctx.fillStyle = holdRatio > 0.45 ? "#FFFFFF" : "#5C3A21";
-    ctx.font = '900 16px "Outfit", sans-serif';
-    ctx.textAlign = "center";
-    ctx.fillText(
-      `HOLD [${lbl.p1Primary} + ${lbl.p2Primary}] TOGETHER FOR INSTANT ${hasNext ? "NEXT SHIFT!" : "REMATCH!"}`,
-      LOGICAL_WIDTH * 0.5,
-      barY + barH * 0.5 + 1
-    );
-    ctx.fillStyle = "#9C8260";
-    ctx.font = '700 12px "JetBrains Mono", monospace';
-    ctx.fillText("THANK YOU FOR COOKING TOGETHER · NO REFUNDS ON FLOOR BURGERS", LOGICAL_WIDTH * 0.5, paperY + 804);
+    for(let y of [424,613])for(let x=500;x<1414;x+=24)box(x,y,14,4,2,'#cc967a');
+    label(career?'THE BISTRO GAZETTE':'RUN REPORT',960,645,22,cherry);
+    this.drawWrappedText(ctx,this.reviewQuote,960,687,900,30,'900 23px system-ui, sans-serif',ink);
+    box(487,760,946,70,22,'#b4f5dc',ink);label(next?`Next   /   ${next.level}. ${next.title}${next.unlockBadge?'   •   '+next.unlockBadge:''}`:career&&win?'All shifts complete!':'Ready for another round?',960,796,29,ink,900);
     ctx.restore();
-    if (rollEase > 0.35) {
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, (rollEase - 0.35) / 0.35);
-      drawRoundedRect(ctx, 444, 916, 260, 68, 16, "#E2E8F0", "#64748B", 3);
-      drawOutlinedText(ctx, "CAREER MAP", 444 + 130, 951, {
-        font: '900 19px "Outfit", sans-serif',
-        fill: "#1E293B"
-      });
-      drawRoundedRect(ctx, 728, 916, 286, 68, 16, "#EA580C", "#7C2D12", 3);
-      drawOutlinedText(ctx, `REPLAY [${lbl.p1Secondary}]`, 728 + 143, 951, {
-        font: '900 19px "Outfit", sans-serif',
-        fill: "#FFFFFF"
-      });
-      drawRoundedRect(
-        ctx,
-        1038,
-        916,
-        438,
-        68,
-        16,
-        hasNext ? "#059669" : "#D97706",
-        hasNext ? "#065F46" : "#78350F",
-        3.5
-      );
-      drawOutlinedText(
-        ctx,
-        hasNext ? `NEXT LEVEL ${lvl.level + 1} →` : !this.levelPassed ? "RETRY SHIFT →" : "CAREER MAP →",
-        1038 + 219,
-        951,
-        {
-          font: '900 21px "Outfit", sans-serif',
-          fill: "#FFFFFF"
-        }
-      );
-      ctx.restore();
+    if(roll>.8){
+      ctx.globalAlpha=(roll-.8)*5;
+      button(444,916,260,68,'Career map',0);button(728,916,286,68,`Replay  [${lbl.p1Secondary}]`,1);
+      button(1038,916,438,68,(next?'Next shift':!career?'New run':win?'Career map':'Retry')+'   [Space]',2);
+      const ratio=Math.min(1,this.rematchHoldTimer/.65);if(ratio>0)box(640,1056,640*ratio,8,4,mint);
+      label(`Hold ${lbl.p1Primary} + ${lbl.p2Primary} together to ${next?'continue':'replay'}`,960,1031,25,vanilla);
     }
     ctx.restore();
   }
