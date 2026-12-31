@@ -1,3 +1,4 @@
+import {home,homePress,counter,ticket as single} from "../../diner.js";
 // Adapted from Clumsy Chef, src/games/ClumsyChef.ts @ b74d307
 import { CommandBuffer } from "../core/CommandBuffer.js";
 import {
@@ -1013,19 +1014,19 @@ class ClumsyChef {
     if (input.pointer.justPressed) {
       const px = input.pointer.x;
       const py = input.pointer.y;
-      if (pointInRect(px, py, 96, 690, 460, 190)) {
+      if (homePress(input.pointer)===0) {
         this.openCareerMap();
         return;
       }
-      if (pointInRect(px, py, 584, 690, 390, 190)) {
+      if (homePress(input.pointer)===1) {
         this.startEndlessRun("endless");
         return;
       }
-      if (pointInRect(px, py, 1002, 690, 390, 190)) {
+      if (homePress(input.pointer)===2) {
         this.startEndlessRun("daily");
         return;
       }
-      if (pointInRect(px, py, 1420, 690, 390, 190)) {
+      if (homePress(input.pointer)===3) {
         if (this.net.role === "local") {
           this.net.startHost("host-p1");
           this.services.input.setOnlineRole("host-p1");
@@ -1035,20 +1036,20 @@ class ClumsyChef {
         audio.play("uiConfirm", 1.08);
         return;
       }
-      if (pointInRect(px, py, 124, 912, 390, 60)) {
+      if (homePress(input.pointer)===4) {
         this.cycleEquippedHat();
         return;
       }
-      if (pointInRect(px, py, 550, 912, 390, 60)) {
+      if (homePress(input.pointer)===5) {
         this.toggleCozyAssist();
         return;
       }
-      if (pointInRect(px, py, 976, 912, 390, 60)) {
+      if (homePress(input.pointer)===6) {
         audio.play("uiMove", 1.08);
         this.tutorialRequested = true;
         return;
       }
-      if (pointInRect(px, py, 1402, 912, 390, 60)) {
+      if (homePress(input.pointer)===7) {
         audio.toggleMute();
         audio.play("uiMove", 1.02);
         return;
@@ -3896,7 +3897,7 @@ class ClumsyChef {
     this.renderHandGrabHints(hudCtx);
     this.renderRatEarEmotes(hudCtx);
     if (this.screen === "playing" || this.screen === "level_complete") {
-      this.renderTopRailAndTickets(hudCtx);
+      this.renderTopRailAndTickets(hudCtx);counter(this,hudCtx);
     }
     if (this.screen === "level_intro") {
       this.renderLevelIntro(hudCtx);
@@ -4970,15 +4971,15 @@ class ClumsyChef {
       drawRoundedRect(ctx, ticketW * 0.5 - 22, -10, 44, 16, 5, "#D4A574", "#4A2F1D", 2);
       ctx.fillStyle = "#FFF3D2";
       ctx.fillRect(ticketW * 0.5 - 15, -7, 30, 4);
-      const headerBg = ticket.vip ? "#B45309" : urgentTicket ? "#991B1B" : "#2B1810";
+      const headerBg = ticket.vip ? "#B45309" : urgentTicket ? "#991B1B" : "#492023";
       drawRoundedRect(ctx, 2, 2, ticketW - 4, 40, [10, 10, 0, 0], headerBg);
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = `900 ${ticketW >= 540 ? 22 : 19}px "Outfit", sans-serif`;
+      ctx.font = `900 ${ticketW >= 540 ? 27 : 21}px "Outfit", sans-serif`;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       ctx.fillText(`#${idx + 1}  ${ticket.name}`, 14, 23);
       ctx.fillStyle = ticket.vip ? "#FDE68A" : "#6EE7B7";
-      ctx.font = `900 ${ticketW >= 540 ? 22 : 19}px "JetBrains Mono", monospace`;
+      ctx.font = `900 ${ticketW >= 540 ? 27 : 21}px "JetBrains Mono", monospace`;
       ctx.textAlign = "right";
       ctx.fillText(`$${ticket.reward}`, ticketW - 14, 23);
       if (totalCount > 1) {
@@ -5012,6 +5013,7 @@ class ClumsyChef {
       for (let ei = 0; ei < ticket.entries.length; ei++) {
         const entry = ticket.entries[ei];
         const cw = availW * weights[ei] / totalWeight;
+        if(totalCount===1&&entry.kind==="burger"&&!entry.completed){single(ctx,cursorX,innerY,cw,innerH,entry,this);continue}
         const cardBg = entry.completed ? "#D1FAE5" : ticket.vip ? "#FEF3C7" : "#F1F5F9";
         const cardBorder = entry.completed ? "#059669" : "#94A3B8";
         drawRoundedRect(ctx, cursorX, innerY, cw, innerH, 10, cardBg, cardBorder, entry.completed ? 3 : 2);
@@ -5139,14 +5141,14 @@ class ClumsyChef {
     const hudY = 16;
     const hudW = 446;
     const hudH = 158;
-    drawRoundedRect(ctx, hudX, hudY, hudW, hudH, 18, "rgba(34, 19, 14, 0.94)", this.feverActive ? PALETTE.gold : "rgba(255, 209, 102, 0.42)", this.feverActive ? 3.5 : 2.5);
+    drawRoundedRect(ctx, hudX, hudY, hudW, hudH, 18, "#311724f5", this.feverActive ? PALETTE.gold : "#fdbf6e", this.feverActive ? 3.5 : 2.5);
     ctx.fillStyle = "#FDE68A";
     ctx.font = '800 15px "Outfit", sans-serif';
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     const levelHeader = `LVL ${this.currentLevel.level} · ${this.currentLevel.title.toUpperCase()}`;
     ctx.fillText(levelHeader.length > 29 ? `${levelHeader.slice(0, 28)}…` : levelHeader, hudX + 18, hudY + 23);
-    ctx.fillStyle = "#94A3B8";
+    ctx.fillStyle = "#ffd195";
     ctx.font = '800 13px "Outfit", sans-serif';
     ctx.textAlign = "right";
     ctx.fillText(
@@ -5626,277 +5628,7 @@ class ClumsyChef {
     }
     ctx.restore();
   }
-  renderHomeScreen(ctx) {
-    const ease = 1 - Math.pow(1 - this.overlayAnim, 3);
-    const { input, audio } = this.services;
-    const lbl = input.getButtonLabels();
-    const totalStars = getTotalCareerStars(this.career);
-    const legendStars = getTotalLegendStars(this.career);
-    const t = this.elapsed;
-    const px = input.pointer.x;
-    const py = input.pointer.y;
-    ctx.save();
-    const topScrim = ctx.createLinearGradient(0, 0, 0, 270);
-    topScrim.addColorStop(0, `rgba(18, 10, 8, ${0.76 * ease})`);
-    topScrim.addColorStop(1, "rgba(18, 10, 8, 0)");
-    ctx.fillStyle = topScrim;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, 270);
-    const botScrim = ctx.createLinearGradient(0, 620, 0, LOGICAL_HEIGHT);
-    botScrim.addColorStop(0, "rgba(14, 8, 6, 0)");
-    botScrim.addColorStop(0.45, `rgba(14, 8, 6, ${0.65 * ease})`);
-    botScrim.addColorStop(1, `rgba(14, 8, 6, ${0.88 * ease})`);
-    ctx.fillStyle = botScrim;
-    ctx.fillRect(0, 620, LOGICAL_WIDTH, LOGICAL_HEIGHT - 620);
-    const stripeW = 80;
-    const awningH = 34;
-    for (let x = 0; x < LOGICAL_WIDTH; x += stripeW) {
-      const isRed = Math.floor(x / stripeW) % 2 === 0;
-      ctx.fillStyle = isRed ? "#B91C1C" : "#FEF3C7";
-      ctx.fillRect(x, 0, stripeW, awningH);
-      ctx.beginPath();
-      ctx.arc(x + stripeW * 0.5, awningH, stripeW * 0.48, 0, Math.PI);
-      ctx.fillStyle = isRed ? "#991B1B" : "#FDE68A";
-      ctx.fill();
-    }
-    ctx.fillStyle = "#F59E0B";
-    ctx.fillRect(0, awningH - 3, LOGICAL_WIDTH, 3);
-    drawRoundedRect(ctx, 1490, 56, 364, 46, 23, "rgba(24, 14, 11, 0.86)", "rgba(255, 209, 102, 0.55)", 2);
-    this.drawHandcrafted3DIcon(ctx, "star", 1518, 79, 0.9);
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#FDE68A";
-    ctx.font = '800 15px "Outfit", sans-serif';
-    const legendBit = legendStars > 0 ? ` · ${legendStars} LEGEND` : "";
-    ctx.fillText(
-      `${totalStars}/90 STARS${legendBit} · ${this.career.highestUnlockedLevel}/30 SHIFTS`,
-      1542,
-      80
-    );
-    const bob = Math.sin(t * 2.2) * 3;
-    drawAdditiveGlow(ctx, LOGICAL_WIDTH * 0.5, 130, 420, "#F59E0B", 0.14 * ease);
-    this.drawHandcrafted3DIcon(ctx, "hat", LOGICAL_WIDTH * 0.5 - 315, 116 + bob, 1.35);
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#FCD34D";
-    ctx.font = '900 14px "JetBrains Mono", monospace';
-    ctx.fillText("LE PETIT RAT BISTRO  ·  SPLIT-CONTROLLER CO-OP", LOGICAL_WIDTH * 0.5, 72);
-    drawOutlinedText(ctx, "CLUMSY CHEF", LOGICAL_WIDTH * 0.5 + 14, 126, {
-      font: '900 84px "Outfit", sans-serif',
-      fill: "#FFFDF7",
-      strokeWidth: 9
-    });
-    ctx.fillStyle = "#FDE68A";
-    ctx.font = '800 20px "Outfit", sans-serif';
-    ctx.fillText("TWO HANDS  ·  ONE CLUMSY CHEF", LOGICAL_WIDTH * 0.5, 178);
-    const p1Active = Math.hypot(input.p1.rawX, input.p1.rawY) > 0.15 || input.p1.primary.pressed;
-    const p2Active = Math.hypot(input.p2.rawX, input.p2.rawY) > 0.15 || input.p2.primary.pressed;
-    drawRoundedRect(
-      ctx,
-      548,
-      204,
-      396,
-      36,
-      18,
-      p1Active ? "rgba(6, 182, 212, 0.34)" : "rgba(20, 14, 12, 0.78)",
-      PALETTE.p1,
-      p1Active ? 3 : 1.8
-    );
-    ctx.fillStyle = "#A5F3FC";
-    ctx.font = '800 13.5px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(`P1 LEFT HAND: WASD / L-Stick · Grab [${lbl.p1Primary}]`, 548 + 198, 222);
-    drawRoundedRect(
-      ctx,
-      976,
-      204,
-      396,
-      36,
-      18,
-      p2Active ? "rgba(255, 107, 107, 0.34)" : "rgba(20, 14, 12, 0.78)",
-      PALETTE.p2,
-      p2Active ? 3 : 1.8
-    );
-    ctx.fillStyle = "#FECACA";
-    ctx.font = '800 13.5px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(`P2 RIGHT HAND: Arrows / R-Stick · Grab [${lbl.p2Primary}]`, 976 + 198, 222);
-    const careerHover = pointInRect(px, py, 96, 690, 460, 190);
-    const cY = careerHover ? 684 : 690;
-    if (careerHover) {
-      drawAdditiveGlow(ctx, 326, 785, 250, "#FACC15", 0.24);
-    }
-    drawRoundedRect(ctx, 96, cY + 9, 460, 190, 24, "#92400E");
-    const heroGrad = ctx.createLinearGradient(96, cY, 96, cY + 190);
-    heroGrad.addColorStop(0, careerHover ? "#FEF08A" : "#FDE047");
-    heroGrad.addColorStop(1, "#F59E0B");
-    ctx.fillStyle = heroGrad;
-    ctx.strokeStyle = "#FFFBEB";
-    ctx.lineWidth = careerHover ? 3.5 : 2.5;
-    ctx.beginPath();
-    ctx.roundRect(96, cY, 460, 190, 24);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(176, cY + 95, 48, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(27, 16, 12, 0.14)";
-    ctx.fill();
-    if (!this.services.scene3d?.drawUiIcon3D(ctx, "classic", 176, cY + 93, 92)) {
-      this.drawHandcrafted3DIcon(ctx, "cloche", 176, cY + 92, 1.15);
-    }
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#78350F";
-    ctx.font = '900 12.5px "JetBrains Mono", monospace';
-    ctx.fillText("30 SHIFTS · 6 CHAPTERS", 242, cY + 46);
-    ctx.fillStyle = "#1B100C";
-    ctx.font = '900 34px "Outfit", sans-serif';
-    ctx.fillText("PLAY CAREER", 242, cY + 84);
-    ctx.fillStyle = "#451A03";
-    ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText("Browse the menu & unlock recipes", 242, cY + 116);
-    drawRoundedRect(ctx, 242, cY + 136, 276, 36, 12, "#1B100C");
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#FDE047";
-    ctx.font = '900 14px "Outfit", sans-serif';
-    ctx.fillText("OPEN CAREER MENU [SPACE]", 242 + 138, cY + 154);
-    const todayKey = getDailySeedKey().slice(5);
-    const bestShift = this.career.endlessBestShift;
-    const secondaryCards = [
-      {
-        x: 584,
-        title: "ENDLESS RUSH",
-        eyebrow: bestShift > 0 ? `BEST · SHIFT ${bestShift}` : "INFINITE WAVES",
-        desc: "Escalating rushes + upgrade drafts.",
-        cta: "START RUSH",
-        accent: "#FB923C",
-        lip: "#7C2D12",
-        icon: "flame"
-      },
-      {
-        x: 1002,
-        title: "DAILY SEED",
-        eyebrow: `SEED · ${todayKey}`,
-        desc: "Today's shared kitchen challenge.",
-        cta: "PLAY DAILY",
-        accent: "#A78BFA",
-        lip: "#4C1D95",
-        icon: "calendar"
-      },
-      {
-        x: 1420,
-        title: "ONLINE CO-OP",
-        eyebrow: "ONE HAND EACH",
-        desc: "Invite a friend on Spawn.",
-        cta: "PLAY TOGETHER",
-        accent: "#22D3EE",
-        lip: "#164E63",
-        icon: "coop"
-      }
-    ];
-    for (const card of secondaryCards) {
-      const hovered = pointInRect(px, py, card.x, 690, 390, 190);
-      const cy = hovered ? 684 : 690;
-      if (hovered) {
-        drawAdditiveGlow(ctx, card.x + 195, 785, 200, card.accent, 0.22);
-      }
-      drawRoundedRect(ctx, card.x, cy + 8, 390, 190, 22, card.lip);
-      drawRoundedRect(
-        ctx,
-        card.x,
-        cy,
-        390,
-        190,
-        22,
-        hovered ? "rgba(42, 24, 18, 0.96)" : "rgba(26, 15, 11, 0.92)",
-        hovered ? card.accent : "rgba(255, 243, 220, 0.22)",
-        hovered ? 3 : 2
-      );
-      drawRoundedRect(ctx, card.x + 16, cy + 10, 358, 5, 3, card.accent);
-      ctx.beginPath();
-      ctx.arc(card.x + 68, cy + 92, 40, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
-      ctx.fill();
-      ctx.strokeStyle = card.accent;
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-      const atlasCardKey = card.icon === "flame" ? "fries" : null;
-      if (!atlasCardKey || !this.services.scene3d?.drawUiIcon3D(ctx, atlasCardKey, card.x + 68, cy + 92, 74)) {
-        this.drawHandcrafted3DIcon(ctx, card.icon, card.x + 68, cy + 92, 1);
-      }
-      ctx.textAlign = "left";
-      ctx.fillStyle = card.accent;
-      ctx.font = '800 12px "JetBrains Mono", monospace';
-      ctx.fillText(card.eyebrow, card.x + 124, cy + 44);
-      ctx.fillStyle = "#FFFDF7";
-      ctx.font = '900 24px "Outfit", sans-serif';
-      ctx.fillText(card.title, card.x + 124, cy + 78);
-      ctx.fillStyle = "#CBD5E1";
-      ctx.font = '600 13.5px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(card.desc, card.x + 124, cy + 106);
-      drawRoundedRect(
-        ctx,
-        card.x + 124,
-        cy + 132,
-        236,
-        36,
-        11,
-        hovered ? card.accent : "rgba(255, 255, 255, 0.08)",
-        card.accent,
-        1.8
-      );
-      ctx.textAlign = "center";
-      ctx.fillStyle = hovered ? "#1B100C" : "#FFFDF7";
-      ctx.font = '900 13.5px "Outfit", sans-serif';
-      ctx.fillText(card.cta, card.x + 124 + 118, cy + 150);
-    }
-    const curHat = CHEF_HATS.find((h) => h.id === this.career.equippedHat) ?? CHEF_HATS[0];
-    const unlockedHats = getUnlockedHats(this.career).length;
-    const cozyOn = this.career.cozyAssist;
-    const muted = audio.isMuted;
-    const utils = [
-      {
-        x: 124,
-        label: `HAT: ${curHat.name.split(" ")[0].toUpperCase()} (${unlockedHats}/${CHEF_HATS.length})`,
-        fill: "rgba(250, 204, 21, 0.14)",
-        stroke: "#FACC15",
-        text: "#FEF08A",
-        icon: "hat"
-      },
-      {
-        x: 550,
-        label: cozyOn ? "COZY ASSIST: ON" : "COZY ASSIST: OFF",
-        fill: cozyOn ? "rgba(16, 185, 129, 0.24)" : "rgba(26, 15, 11, 0.88)",
-        stroke: cozyOn ? PALETTE.emerald : "rgba(255, 255, 255, 0.26)",
-        text: cozyOn ? "#6EE7B7" : "#F8FAFC",
-        icon: "cozy"
-      },
-      {
-        x: 976,
-        label: "CONTROLS & CALIBRATION [T]",
-        fill: "rgba(26, 15, 11, 0.88)",
-        stroke: "rgba(56, 189, 248, 0.55)",
-        text: "#7DD3FC",
-        icon: "gamepad"
-      },
-      {
-        x: 1402,
-        label: muted ? "SOUND: MUTED [M]" : "SOUND: ON [M]",
-        fill: muted ? "rgba(239, 68, 68, 0.2)" : "rgba(26, 15, 11, 0.88)",
-        stroke: muted ? "#FCA5A5" : "rgba(255, 255, 255, 0.26)",
-        text: muted ? "#FECACA" : "#F8FAFC",
-        icon: muted ? "sound_muted" : "sound"
-      }
-    ];
-    for (const u of utils) {
-      const hovered = pointInRect(px, py, u.x, 912, 390, 60);
-      drawRoundedRect(ctx, u.x, 912, 390, 60, 16, u.fill, u.stroke, hovered ? 3 : 2);
-      const utilAtlasKey = u.icon === "hat" ? "toque" : null;
-      if (!utilAtlasKey || !this.services.scene3d?.drawUiIcon3D(ctx, utilAtlasKey, u.x + 36, 942, 48)) {
-        this.drawHandcrafted3DIcon(ctx, u.icon, u.x + 36, 942, 0.92);
-      }
-      ctx.fillStyle = u.text;
-      ctx.font = '900 15.5px "Outfit", sans-serif';
-      ctx.textAlign = "center";
-      ctx.fillText(u.label, u.x + 212, 942);
-    }
-    ctx.restore();
-  }
+  renderHomeScreen(ctx){home(this,ctx)}
   renderCareerMap(ctx) {
     const ease = 1 - Math.pow(1 - this.overlayAnim, 3);
     const lbl = this.services.input.getButtonLabels();
@@ -6319,7 +6051,7 @@ class ClumsyChef {
       cardX + 258,
       cardY + 362
     );
-    ctx.fillStyle = "#2B1810";
+    ctx.fillStyle = "#492023";
     ctx.font = '900 30px "Outfit", sans-serif';
     ctx.fillText(lvl.unlockBadge ?? `Level ${lvl.level}: ${lvl.title}`, cardX + 258, cardY + 402);
     ctx.fillStyle = "#451A03";
@@ -7063,7 +6795,7 @@ class ClumsyChef {
     }
     drawDottedLine(paperY + 422);
     ctx.textAlign = "left";
-    ctx.fillStyle = "#2B1810";
+    ctx.fillStyle = "#492023";
     ctx.font = '900 26px "JetBrains Mono", monospace';
     ctx.fillText("TOTAL TIPS EARNED", col1L, paperY + 462);
     ctx.textAlign = "right";
