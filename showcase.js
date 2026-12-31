@@ -37,7 +37,7 @@ function hand(side,x,y,z,angle,curl){
 }
 function mascot(g,t){
  const cycle=(t+1.6)%3.55, f=min(1,max(0,(cycle-.52)/1.06)), lift=4*f*(1-f)
- let nod=.045+.068*sin(t*2.8)+.19*lift,side=-.11-.26*lift+.1*sin(t*1.1),roll=.11*sin(t*1.76)
+ let nod=.045+.068*sin(t*2.8)+.19*lift,side=.055+.285*lift+.1*sin(t*1.1),roll=.11*sin(t*1.76)
  body('coat',1,2,0,.15,0,0,PI)
  let head=body('face',2,2,0,1.38+.042*sin(t*3),.04,nod,PI+side,roll)
  body('nose',4,head,0,.157+sin(t*15)*.014,-1.006);body('mouth',8,head,0,-.083,-.972)
@@ -54,7 +54,7 @@ function mascot(g,t){
  // Compress, snap, release and give under the catch. Both contacts at neutral.
  const pulse=(a,b)=>cycle<a||cycle>b?0:sin(PI*(cycle-a)/(b-a))
  const dip=pulse(.04,.52)+.78*pulse(1.58,1.94),snap=pulse(.52,.84),idle=pulse(1.94,3.55)
- const a=.144*snap-.16*dip+.041*idle,x=1.22,y=1.026+.095*snap-.119*dip+.033*idle,z=1.14
+ const a=.144*snap-.16*dip+.041*idle,x=1.105,y=1.026+.095*snap-.119*dip+.033*idle,z=1.14
  arm('hand1s',21,[.8,.63,.03],[1.49,.23,.34]);body('hand1e',24,2,1.49,.23,.34);body('hand1c',20,2,.8,.63,.03)
  arm('hand1a',25,[1.49,.23,.34],[x+.31*sin(a),y-.31*cos(a),z-.223])
  piece('turner','souvenir',1,2,x,y,z,0,0,a)
@@ -91,8 +91,8 @@ export function showcase(view,g,mode){
  stamp++;stage=mode==='home'?2:mode==='career_map'?3:0
  const t=me?.reduceMotion?0:time.now,aspect=canvas.width/canvas.height
  if(stage===2){
-  let {w,h,tall,panel}=homeLayout(),height=tall?5.82/aspect:max(5.22,6.52/(aspect*(1-panel/w)))
-  let y=1.39+(tall?(.342-.5)*height:0),x=tall?0:-.5*height*aspect*panel/w
+  let {w,h,tall,panel}=homeLayout(),height=tall?6.22/aspect:max(5.22,6.52/(aspect*(1-panel/w)))
+  let y=1.39+(tall?(.342-.5)*height:0),x=tall?.18:.145-.5*height*aspect*panel/w
   view.at=[2,x,y+1,9.9];view.rotation=[-.10067,0,0];view.camera=2*atan2(height,19.9)
   piece('kitchen','backdrop',true,2,0,0,0);mascot(g,t)
  }else if(stage===3){
