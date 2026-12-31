@@ -1,17 +1,26 @@
-import {homeLayout,hit,button,star,spark,suggest,message,notice} from './foyer.js'
+import {homeLayout,hit,button,star,spark,suggest,message,notice,keycap,pine,deep,cream,lemon,chili} from './foyer.js'
 export {moveHome,suggest,notice} from './foyer.js'
-import {img,rect,grad,label} from './pastry.js'
+import {rect,grad,label} from './pastry.js'
 import {dark,title,light,gold,red,teal} from './art/lilita.js'
 import {CHEF_CHAPTERS,CHEF_HATS,getLevelConfig,getChapterStars,getTotalLegendStars,getTotalCareerStars} from './bistro/games/ClumsyChefLevels.js'
-let mapArt,foodArt
-img('cdn/value.2e822e739848c84bd80063a927f342639abef47c35a5fa967f58ff172e1f7b9e.webp').then(b=>mapArt=b)
-img('cdn/value.15972de14e43588cc7646a929293320770981df9f880c7a66be506297b21985e.webp').then(b=>foodArt=b)
-function layout(){let {tall,h,w}=homeLayout(),map=tall?[36,254,922,h*.33]:[72,165,1166,635],tabs=[],nodes=[]
- let top=tall?[[34,30,206,90],[33,144,299,78],[349,144,292,78],[660,144,298,78]]:[[72,45,186,76],[1054,45,241,76],[1322,45,226,76],[1575,45,242,76]]
- for(let j=0;j<6;j++)tabs.push(tall?[42+j*155,map[1]+map[3]+34,136,112]:[72+j*197,841,179,157]);
- for(let j=0;j<5;j++)nodes.push([map[0]+map[2]*(.148+j*(tall?.166:.175)),map[1]+map[3]*[.63,.783,.626,.783,.63][j],tall?61:70]);
- let slip=tall?[38,map[1]+map[3]+185,922,h-map[1]-map[3]-244]:[1278,165,540,833], [x,y,a,b]=slip;
- let clock=tall?[x+a*.555,y+b*.635,a*.407,b*.247]:[x+39,y+b-172,a-78,105];return {h,w,tall,map,top,tabs,nodes,slip,clock}}
+export function layout(){
+ let {tall,h,w}=homeLayout(),tabs=[],nodes=[],area=tall?w:w*.686
+ const top=tall?[[37,32,188,79],[37,131,305,74],[358,131,288,74],[662,131,298,74]]:[[60,28,173,70],[w-842,28,248,70],[w-572,28,228,70],[w-322,28,228,70]]
+ const bar=tall?Math.max(632,h*.54):876,header=tall?252:186,th=tall?92:119,space=(area-86)/6
+ for(let j=0;j<6;j++)tabs.push([43+j*space,bar,space-12,th]);
+ // Project the actual 3D plate locations for the selection tags & pointer.
+ let aspect=canvas.width/canvas.height,dist=24,tilt=.91,st=Math.sin(tilt),ct=Math.cos(tilt)
+ const span=Math.max(14.35,area/w*aspect*h/(bar-header)*6.62),height=span*w/area/aspect
+ const cx=(.5-area/w*.5)*aspect*height,cy=((header+(bar-header)*.476)/h-.5)*height
+ let cam={tilt,pos:[cx,dist*st+cy*ct,dist*ct-cy*st],fov:2*Math.atan(height/(2*dist))}
+ for(let j=0;j<5;j++){
+  const z=j%2?1.34:-.91,k=dist/(dist-z*ct)
+  nodes.push([w*.5+((j-2)*2.69-cx)*k*w/(height*aspect),h*.5+(cy+z*st)*k*h/height,k*w/(height*aspect)*1.21])
+ }
+ const slip=tall?[37,bar+th+34,w-74,h-bar-th-81]:[area+17,176,w-area-89,818]
+ let [x,y,a,b]=slip,clock=tall?[x+a*.529,y+b*.645,a*.435,b*.255]:[x+32,y+b-168,a-64,105]
+ return {h,w,area,tall,top,tabs,nodes,slip,clock,cam,header,bar}
+}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),idx=(p,nodes)=>nodes.findIndex(([x,y,r])=>Math.abs(p.x-x)<=r+20&&p.y>y-r-26&&p.y<y+r+40)
 let lastChoice=0,lastAt=0
 export function choose(g){let {input:i,audio:a}=g.services,p=i.pointer,s=i.system,L=layout(),n=g.selectedLevel,chapter=g.selectedChapter,ok=g.inputGuard<=0,clicked=p.justPressed
@@ -22,38 +31,54 @@ export function choose(g){let {input:i,audio:a}=g.services,p=i.pointer,s=i.syste
  if(tab>=0)n=tab*5+1;if(node>=0){n=(chapter-1)*5+1+node;begin=n===g.selectedLevel}if(hit(p,L.clock))begin=true}
  if(n!==g.selectedLevel){g.selectedLevel=n;g.selectedChapter=Math.ceil(n/5);g.msgFor=0;a.play('uiMove',.92+(n-1)%5*.063);lastChoice=n;lastAt=time.now}
  if(begin){if(n<=g.career.highestUnlockedLevel){g.openLevelIntro(n);return}a.play('buzz',.95);g.menuMsg='Finish shift '+(n-1)+' first';g.msgFor=g.elapsed+2.5}}
-function tile(c,i,x,y,w,h){let a=[4,571,1152,1726],k=Math.floor(i/2);if(mapArt)c.drawImage(mapArt,(i%2)*1152+3,a[k],1146,a[k+1]-a[k]-8,x,y,w,h)}
-function meal(c,i,x,y,w){if(!foodArt)return;c.save();c.translate(x,y);c.shadowOffsetY=6;c.shadowBlur=6;c.shadowColor='#5c160f40';c.drawImage(foodArt,i%3*300,Math.floor(i/3)*300,300,300,-w/2,-w/2,w,w);c.restore()}
 function box(c,x,y,w,h,r=34){rect(c,x,y+14,w,h,r,'#5a221e','#421224',8);rect(c,x,y+7,w,h,r,'#dc9c61');rect(c,x,y,w,h,r,grad(c,y,h,'#fffdf0','#ffebbc'),'#fff9df',7)}
-function cloth(c,w,h){c.fillStyle=grad(c,0,h,'#b52e31','#781527');c.fillRect(0,0,w,h);c.fillStyle='#ffd3a613';for(let j=0;j<w;j+=82)c.fillRect(j,0,41,h);for(let j=0;j<h;j+=82)c.fillRect(0,j,w,41);c.fillStyle=grad(c,0,h,'#40182759','#291426ac');c.fillRect(0,0,w,h)}
 function dash(c,x,y,w){c.save();c.strokeStyle='#b273495e';c.lineWidth=4;c.setLineDash([13,12]);c.beginPath();c.moveTo(x,y);c.lineTo(x+w,y);c.stroke();c.restore()}
-function steps(c,g,L,ch,p,t){const [x,y,w,h]=L.map,k=ch.chapter-1;box(c,x,y,w,h);c.save();c.beginPath();c.roundRect(x,y,w,h,34);c.clip();tile(c,k,x,y,w,h);c.fillStyle=grad(c,y+h*.75,h*.25,'#2d152800','#280e2999');c.fillRect(x,y+h*.75,w,h*.25);let hot=idx(p,L.nodes)
- for(let j=0;j<22;j++)spark(c,x+w*(.04+.91*((j*113%97)/96)),y+h*(.12+.74*((j*49%39)/38)),Math.max(0,Math.sin(t*2.9+j*43)-.71)*39)
- c.lineCap='round';c.beginPath();L.nodes.forEach(([xx,yy],j)=>{if(!j)c.moveTo(xx,yy);else{let [a,b]=L.nodes[j-1];c.bezierCurveTo(a+w*.067,b,xx-w*.074,yy,xx,yy)}})
- for(let [color,width] of [['#642e2588',33],['#ffdf94',25],['#ba773e',14],['#fffcd7',9]]){c.strokeStyle=color;c.lineWidth=width;if(width===9)c.setLineDash([12,20]);c.stroke()}c.setLineDash([])
- L.nodes.forEach(([xx,yy,r],j)=>{let num=k*5+j+1,s=g.career.stats[num],on=g.selectedLevel===num,lock=num>g.career.highestUnlockedLevel,hop=hot===j?-7:0;c.save();c.translate(xx,yy+hop);if(on){c.translate(0,-6+Math.sin(4*t)*4);c.scale(1.125,1.125)}let frame=on?'#a3340e':s?.completed?'#105e57':'#693125';
- function disc(a,b,q,fill,stroke,l){c.beginPath();c.arc(a,b,q,0,Math.PI*2);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=l;c.stroke()}}
- disc(0,13,r+3,'#3b191865');disc(0,7,r,frame,frame,5);disc(0,0,r,on?'#ffe473':'#fff6d4',hot===j?'#fff':frame,5);disc(0,0,r-10,grad(c,-r,r*2,...(on?['#fff577','#ff9f04']:s?.completed?['#6aefcc','#00887b']:lock?['#cfa782','#836052']:['#fffdf8','#ffda9d'])),on?'#f78915':'#d58b49',3);title(c,num,0,-4,r*1.1,r*1.33,s?.completed&&!on?light:dark);if(on){c.fillStyle='#fb4335';c.strokeStyle='#fff4d7';c.lineJoin='round';c.lineWidth=6;c.beginPath();c.moveTo(-22,-r-39);c.lineTo(22,-r-39);c.lineTo(0,-r-13);c.closePath();c.fill();c.stroke()}
- rect(c,-r*.87,r*.57,r*1.74,r*.65,25,'#542523','#fff3c5',3);for(let u=0;u<3;u++)star(c,(u-1)*r*.53,r*(u===1?.83:.92),r*(u===1?.34:.27),s?.stars>u);if(s?.stars===4)meal(c,5,r*.65,-r*.76,r*.91);c.restore()});
- rect(c,x-20,y+24,366,95,26,'#451328ed','#ffe1a3',4);title(c,'CHAPTER 0'+(k+1),x+167,y+51,24,275,gold);title(c,ch.name,x+167,y+88,43,300,light)
- rect(c,x+w-174,y+34,220,61,32,'#401328e8','#ffe1a3',4);star(c,x+w-134,y+64,26);title(c,getChapterStars(g.career,k+1)+' / 15',x+w-63,y+64,32,95,light);c.restore()}
 function pace(l){return l.kind==='goal'?'Serve '+l.orderGoal+' orders':'Earn $'+l.starThresholds[0]}
 function timer(l){return l.kind==='goal'?'No timer':Math.floor(l.durationSec/60)+':'+String(l.durationSec%60).padStart(2,'0')+' rush'}
 function targets(c,l,s,x,y,w,size){for(let i=0;i<3;i++){let a=x+w*(i+.5)/3;star(c,a-w*.114,y,size*.55,s?.stars>i);title(c,'$'+l.starThresholds[i],a+w*.033,y,size,w*.198)}}
-function card(c,g,L,p,t){let [x,y,w,h]=L.slip,l=getLevelConfig(g.selectedLevel),s=g.career.stats[l.level],cx=x+w/2,tall=L.tall,k=l.chapter-1,a=L.clock;box(c,x,y,w,h);let rise=(lastChoice===l.level&&time.now-lastAt<.27&&!me?.reduceMotion)?Math.max(0,1-(time.now-lastAt)*4)**3:0;c.save();c.translate(0,rise*19)
- const tag='SHIFT '+String(l.level).padStart(2,'0'),best=s?.bestScore?'Best  $'+s.bestScore:'Not played';if(!tall){rect(c,x+26,y+24,w-52,69,24,red);title(c,tag,cx,y+58,39,382,light,2);title(c,l.title,cx,y+148,52,w-60);meal(c,k,cx,y+290+Math.sin(t*3)*5,219);title(c,pace(l)+'   /   '+timer(l),cx,y+452,37,w-47,teal);dash(c,x+32,y+501,w-64);title(c,best,cx,y+548,31,323,red);targets(c,l,s,x+20,y+601,w-40,34)}else{
- meal(c,k,x+w*.156,y+h*.292,Math.min(h*.49,239));title(c,tag+'     /     '+best,x+w*.619,y+h*.128,38,w*.6,red);title(c,l.title,x+w*.619,y+h*.293,61,w*.6);title(c,pace(l)+'   /   '+timer(l),x+w*.619,y+h*.463,40,w*.6,teal);dash(c,x+28,y+h*.576,w-56);targets(c,l,s,x+24,y+h*.765,w*.49,39)}c.restore()
- let hover=hit(p,a),locked=l.level>g.career.highestUnlockedLevel;button(c,a,hover,locked?5:0);title(c,locked?'LOCKED':'CLOCK IN  >',a[0]+a[2]/2,a[1]+a[3]/2,50,a[2]-45,locked?light:dark);if(!tall)title(c,pointer.touch?'Tap a shift to preview':'SPACE   /   CONFIRM',cx,y+h-29,24,w-40,red)}
-export function career(g,c){let L=layout(),{top,tall,w,h}=L,p=g.services.input.pointer,t=me?.reduceMotion?0:g.elapsed,ch=CHEF_CHAPTERS[g.selectedChapter-1];c.save();c.scale(1920/w,1080/h);cloth(c,w,h)
- const hat=CHEF_HATS.find(o=>o.id===g.career.equippedHat);top.forEach((r,j)=>{let [x,y,a,b]=r;button(c,r,hit(p,r),j===0?4:j===3&&g.career.cozyAssist?6:5);title(c,['<  Home',hat.name,'How to play','Cozy: '+(g.career.cozyAssist?'On':'Off')][j],x+a/2,y+b/2,tall?39:34,a-40,j?light:dark)})
- title(c,'Career Map',tall?479:476,tall?79:81,tall?69:70,tall?380:369,light,5);let leg=getTotalLegendStars(g.career);star(c,tall?735:740,78,36);title(c,getTotalCareerStars(g.career)+' / 90'+(leg?'   +'+leg:''),tall?867:882,80,tall?46:44,198,gold)
- steps(c,g,L,ch,p,t);L.tabs.forEach((r,i)=>{let [x,y,a,b]=r,on=ch.chapter===i+1;y-=on?9:hit(p,r)?6:0;rect(c,x,y+10,a,b,25,on?'#ab510e':'#280f1b','#3d1420',5);rect(c,x,y,a,b,25,grad(c,y,b,on?'#fff7ac':'#fff4db',on?'#ffb208':'#df9957'),on||hit(p,r)?'#fff':'#e9b275',on?7:3);meal(c,i,x+a/2,y+b*.355,b*.7);if(!tall)title(c,CHEF_CHAPTERS[i].name,x+a/2,y+119,26,a-14);rect(c,x-2,y-4,45,43,17,on?red:dark);title(c,i+1,x+20,y+17,29,39,light);if(tall)title(c,(5*i+1)+' - '+(5*i+5),x+a/2,y+b*.82,29,a-20);else title(c,'SHIFTS  '+(5*i+1)+' - '+(5*i+5),x+a/2,y+145,19,a-24,red)})
- card(c,g,L,p,t);if(!tall)title(c,'LEFT / RIGHT    Shift          UP / DOWN    Chapter          ESC    Home',650,1048,25,1080,light);message(g,c,w*.5,205,850);c.restore()}
+
+function card(c,g,L,p){
+ const [x,y,w,h]=L.slip,l=getLevelConfig(g.selectedLevel),s=g.career.stats[l.level],cx=x+w/2,tall=L.tall,a=L.clock
+ rect(c,x,y+12,w,h,27,deep+'a9');rect(c,x,y,w,h,27,cream,pine,6)
+ for(let j=0;j<13;j++){let z=x+(j+.5)*w/13;rect(c,z-8,y+12,16,14,7,'#805039')}
+ const tag='SHIFT   '+String(l.level).padStart(2,'0'),best=s?.bestScore?'Best  $'+s.bestScore:'Not played'
+ if(tall){
+  title(c,tag+'    /    '+best,cx,y+h*.148,38,w*.86,chili);title(c,l.title,cx,y+h*.313,65,w*.88,pine)
+  title(c,pace(l)+'    /    '+timer(l),cx,y+h*.47,41,w*.85,teal);dash(c,x+32,y+h*.57,w-64);targets(c,l,s,x+23,y+h*.772,w*.47,39)
+ }else{
+  title(c,tag,cx,y+88,40,w-78,chili);title(c,l.title,cx,y+168,57,w-65,pine);dash(c,x+31,y+232,w-62)
+  title(c,pace(l),cx,y+300,53,w-73,teal);title(c,timer(l),cx,y+362,38,w-86,pine);dash(c,x+31,y+426,w-62)
+  title(c,best,cx,y+485,32,w-80,chili);targets(c,l,s,x+28,y+558,w-56,35)
+ }
+ const locked=l.level>g.career.highestUnlockedLevel
+ keycap(c,a,hit(p,a),locked?pine:lemon);title(c,locked?'LOCKED':'CLOCK IN   >',a[0]+a[2]/2,a[1]+a[3]/2,49,a[2]-45,locked?light:pine)
+ if(!tall)title(c,pointer.touch?'Tap a dish to preview':'SPACE   /   CONFIRM',cx,y+h-25,24,w-40,pine)
+}
+export function career(g,c){
+ const L=layout(),{top,tall,w,h,area,header,bar}=L,p=g.services.input.pointer,ch=CHEF_CHAPTERS[g.selectedChapter-1],hot=idx(p,L.nodes)
+ c.save();c.scale(1920/w,1080/h);rect(c,0,0,w,tall?224:127,0,pine);rect(c,0,tall?220:123,w,7,0,lemon)
+ const hat=CHEF_HATS.find(o=>o.id===g.career.equippedHat)
+ top.forEach((r,j)=>{let [x,y,a,b]=r;keycap(c,r,hit(p,r),j===0?cream:j===3&&g.career.cozyAssist?'#087e71':'#1a5658');title(c,['<  Home',hat.name,'How to play','Cozy: '+(g.career.cozyAssist?'On':'Off')][j],x+a/2,y+b/2,tall?39:34,a-38,j?light:pine)})
+ let ax=tall?726:Math.min(744,w-1038),leg=getTotalLegendStars(g.career)
+ title(c,'Career Map',tall?470:(251+ax-52)*.5,tall?70:62,tall?66:62,tall?372:ax-347,cream);star(c,ax,tall?70:62,30);title(c,getTotalCareerStars(g.career)+' / 90'+(leg?'   +'+leg:''),ax+118,tall?70:62,38,157,lemon)
+ const name=tall?header+39:header+8;rect(c,area*.5-365,name-40,730,80,22,pine);title(c,'CH. 0'+ch.chapter,area*.5-267,name,31,137,lemon);title(c,ch.name,area*.5-5,name,44,348,cream);star(c,area*.5+212,name,23);title(c,getChapterStars(g.career,ch.chapter)+' / 15',area*.5+288,name,33,98,cream)
+ L.nodes.forEach(([x,y,r],j)=>{
+  let n=(ch.chapter-1)*5+1+j,s=g.career.stats[n],sel=n===g.selectedLevel,b=Math.min(tall?70:91,r*.84),v=y+r*.76-(hot===j?6:0)
+  if(sel||hot===j){c.strokeStyle=sel?lemon:cream;c.lineWidth=6;c.beginPath();c.ellipse(x,y-8,r*1.14,r*.92,0,0,Math.PI*2);c.stroke()}
+  rect(c,x-b*.96,v-b*.38,b*1.92,b*.79,b*.34,sel?lemon:pine,sel?pine:cream,4);title(c,n,x-b*.534,v,b*.616,b*.61,sel?pine:cream)
+  for(let i=0;i<3;i++)star(c,x+b*(.021+i*.328),v,b*.166,s?.stars>i)
+  if(s?.stars===4)star(c,x+r*.77,y-r*.72,b*.29)
+ })
+ c.fillStyle=grad(c,bar-54,60,'#08272c00',pine);c.fillRect(0,bar-54,area,61);rect(c,0,bar+6,area,h-bar,0,pine)
+ L.tabs.forEach((r,i)=>{let [x,y,a,b]=r,on=ch.chapter===i+1;keycap(c,r,hit(p,r),on?lemon:cream);title(c,tall?'CH. '+(i+1):CHEF_CHAPTERS[i].name,x+a/2,y+b*.365,tall?35:31,a-22,pine);title(c,(tall?'':'SHIFTS  ')+(5*i+1)+' - '+(5*i+5),x+a/2,y+b*.711,tall?28:21,a-17,on?pine:chili)})
+ card(c,g,L,p);if(!tall)title(c,pointer.touch?'TAP A PLATE TO PICK YOUR SHIFT':'LEFT / RIGHT    Shift          UP / DOWN    Chapter          ESC    Home',area*.5,1044,27,area*.9,cream);message(g,c,w*.5,header+18,850);c.restore()
+}
+
 function briefing(){let {tall,w,h}=homeLayout(),frame=tall?[43,(h-Math.min(h*.85,1370))/2,897,Math.min(h*.85,1370)]:[366,72,1188,930],[x,y,a,b]=frame, gap=27,aw=(a-96-gap)/2,ax=x+48,top=y+b*.692,z=y+b*.819;return {tall,w,h,frame,rs:[[ax,top,aw,b*.087],[ax+aw+gap,top,aw,b*.087],[ax,z,aw*.74,b*.126],[ax+aw*.74+gap,z,aw*1.26,b*.126]]}}
 export function briefHit(p){return briefing().rs.findIndex(r=>hit(p,r))}
 function wrap(c,t,x,y,w,s){let lines=[],str='';c.save();c.font=`700 ${s}px system-ui,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillStyle='#562835';for(let word of t.split(' ')){if(str&&c.measureText(str+' '+word).width>w){lines.push(str);str=''}str+=(str?' ':'')+word}lines.push(str);lines.forEach((a,i)=>c.fillText(a,x,y+s*1.16*(i-(lines.length-1)*.5),w));c.restore()}
 export function brief(g,c){let {w,h,tall,frame,rs}=briefing(),[x,y,a,b]=frame,l=g.currentLevel,t=g.services.input.touch,keys=g.services.input.getButtonLabels(),cx=x+a/2,ch=CHEF_CHAPTERS[l.chapter-1];c.save();c.scale(1920/w,1080/h);c.fillStyle='#280e1ec9';c.fillRect(0,0,w,h);box(c,...frame);rect(c,x+21,y+20,a-42,b*.19,28,grad(c,y,b*.21,'#fb5d43','#b72034'));title(c,ch.name.toUpperCase()+'    /    SHIFT '+l.level,cx,y+b*.076,34,a-95,gold,2);title(c,l.title,cx,y+b*.15,70,a-103,light,4)
- title(c,pace(l)+'    /    '+timer(l),cx,y+b*.272,tall?52:48,a-80,teal);dash(c,x+47,y+b*.33,a-94);let artx=x+a*.164,txt=x+a*(tall?.582:.616),cy=y+b*.452;meal(c,l.chapter-1,artx,cy,Math.min(a*.238,b*.207));title(c,l.unlockBadge||l.title,txt,cy-b*.077,38,a*.63,red)
+ title(c,pace(l)+'    /    '+timer(l),cx,y+b*.272,tall?52:48,a-80,teal);dash(c,x+47,y+b*.33,a-94);let artx=x+a*.164,txt=x+a*(tall?.582:.616),cy=y+b*.452;c.save();c.translate(artx,cy);c.rotate(-.07);rect(c,-88,-83,176,166,22,pine);title(c,'SHIFT',0,-41,32,121,cream);title(c,String(l.level).padStart(2,'0'),0,20,89,131,lemon);c.restore();title(c,l.unlockBadge||l.title,txt,cy-b*.077,38,a*.63,red)
  let tip=l.level===1?'Wait for the patty to cook. Stack bun, cooked patty and bun on a plate. Ring the bell to serve!':l.unlockTip||l.subtitle;tip=tip.replaceAll('LB/RB',pointer.touch?'Act':keys.p1Secondary+'/'+keys.p2Secondary).replaceAll('RT/RB',pointer.touch?'Grab or Act':keys.p2Primary+'/'+keys.p2Secondary);wrap(c,tip,txt,cy+b*.025,a*.645,tall?32:28);dash(c,x+47,y+b*.573,a-94)
  let rules=[g.isBurnEnabled()?'Hot grill':'No burning',l.plateCount+(l.plateCount>1?' plates':' plate'),g.career.cozyAssist?'Cozy assist':(g.isRatEnabled()?'Rat':'')];if(g.isOilEnabled())rules.push('Oil');if(g.isFireEnabled())rules.push('Fire');title(c,rules.filter(Boolean).join('   /   '),cx,y+b*.621,33,a-110)
  let split=t.mode==='split-tabletop',off=t.mode==='off';let labels=[off?'Touch: Off':split?'Touch: Split':t.mode==='single-p1'?'Touch: Left':'Touch: Right',split?(t.grabMode==='tap-toggle'?'Grab: Tap':'Grab: Trigger'):off?'Enable split touch':(t.mirrored?'Mirrored':'Standard'),'<   Map','Start shift  '+l.level+'   >'];rs.forEach((r,i)=>{let [xx,yy,ww,hh]=r,over=hit(g.services.input.pointer,r);button(c,r,over,i===3?0:i===2?5:4);title(c,labels[i],xx+ww/2,yy+hh/2,i===3?55:i===2?43:35,ww-30,i===2?light:dark)});if(!pointer.touch)title(c,'SPACE   /   START',cx,y+b+47,27,a,light);c.restore()}
