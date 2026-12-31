@@ -62,7 +62,7 @@ function chef(g,left,right){
  let lid=blink<.15?1-.907*sin(blink/.15*PI):1
  for(let s=-1;s<=1;s+=2){
   const ear=spring('ear'+s,sweat?.77-.05*sin(clock*22):star?.135-.08*sin(clock*14):dizzy?(s<0?.85:.25)-sin(clock*5)*.14:.3-.04*sin(clock*3.5),140,10)
-  part('ear'+s,3,head,.877*s,.842-.375*ear,.073,.154,-s*.25,-s*ear,.996,.987,1)
+  part('ear'+s,3,head,.877*s,.842-.375*ear,.073,-.57,-s*.25,-s*ear,.996,.987,1)
   part('white'+s,5,head,.289*s,.366,-.703,0,0,0,1,lid,1)
   const moodEye=star||dizzy
   part('pupil'+s,star?10:dizzy?11:6,head,.289*s+(moodEye?0:aimX),.366+(moodEye?0:(aimY-.009)*lid),-.846,0,0,moodEye?-s*clock*(star?5:7):0,1,lid,1)
@@ -74,7 +74,7 @@ function chef(g,left,right){
  }
  const busy=(hypot(left.vx,left.vy)+hypot(right.vx,right.vy))*.0005
  const stretch=clamp(1+spring('toque',star||g.feverActive?.215:0,95,9.5),.78,1.33), thin=1/Math.sqrt(stretch)
- part('hat',13+max(0,hats.indexOf(g.career?.equippedHat)),head,0,.847,.06,-.08,0,spring('flop',clamp(-busy*.13,-.126,0),95,9.5),thin,stretch,thin)
+ part('hat',13+max(0,hats.indexOf(g.career?.equippedHat)),head,0,.826,.20,.115,0,spring('flop',clamp(-busy*.13,-.126,0),95,9.5),thin,stretch,thin)
 }
 
 const sizes=[1.15,1,1.06,.953,.865], roots=[[.216,-.015,-.012],[.168,.011,-.171],[.055,.018,-.196],[-.064,.012,-.186],[-.169,.005,-.157]], stiff=[270,240,210,185,160]
