@@ -78,7 +78,7 @@ export const shader=material({},textures,0,{fragment:`
    var oil=mix(vec3f(.40,.077,.003),vec3f(.99,.52,.025),wall);
    oil+=vec3f(.26,.081,.004)*smoothstep(.74,.97,abs(sin(uv.y*18.+.25*sin(6.*t+uv.x*12.))));
    let p=uv*vec2f(14.,10.)+.09*sin(uv.yx*21.+t*4.);
-   let h=fract(sin(dot(floor(p),vec2f(12.4,43.21)))*3492.6);
+   let h=hash(u32(floor(p.x)+16.),u32(floor(p.y)+16.)).x;
    let life=fract(h+t*(.65+h));
    let v=fract(p)-.5+.13*vec2f(sin(h*43.),cos(h*109.));
    let dist=length(v)-.285*life;
@@ -87,7 +87,7 @@ export const shader=material({},textures,0,{fragment:`
    oil+=vec3f(.74,.54,.19)*max(fizz*step(v.x+v.y,0.),smoothstep(.966,1.,rim));
    s.color=oil*.6; s.emissive=oil*.52;
  } else if (unitId==8.) {
-   s.emissive*=color_l(c.thing)*(.8+.25*sin(8.*camera.time));
+   s.emissive*=2.*color_l(c.thing)*(.8+.25*sin(8.*camera.time));
  }
 `})
 // Radiused outlines in XZ, bevel on the two horizontal rims.
@@ -368,7 +368,6 @@ function model(g,id){
 }
 export function mesh(m,lod,t){build(m,g=>model(g,t.galley))}
 const parts=[]
-let elapsed=0
 function put(i,id,x,y,z){
  const t=parts[i]
  if(t&&t.galley===id)return t
@@ -376,7 +375,7 @@ function put(i,id,x,y,z){
  return parts[i]=spawn({galley:id,at:[1,x,y,z],rotation:[0,0,0],passable:true})
 }
 export function sync(game,dt){
- elapsed+=dt
+ const elapsed=time.now
  if(!parts[0]){
   put(0,0,0,0,0);put(1,1,-5.33,.407,-.23);put(2,2,7.78,.12,-.72);put(3,3,7.78,.6,-.72)
   put(4,4,-5.68,.41,-2.4);put(8,8,-2.03,0,-2.08);put(20,20,6.42,.236,-2.48);put(21,21,-5.68,.369,-2.4)
@@ -389,7 +388,7 @@ export function sync(game,dt){
  const front=['home','career_map','online_lobby','qr_controller'].includes(game.screen)
  const bins=front?null:game.currentLevel?.bins
  const heat=game.fireLevel>0?1.85:game.feverActive?1.45:.85+(front?.55:(game.grillHeatGlow||.35))*.6
- parts[8].color=[heat,0,0]
+ parts[8].color=[heat*.5,0,0]
  for(let i=0;i<6;i++)put(i+10,!bins||bins.includes(kinds[i])?i+10:9,-8.01,.24,binsZ(i))
  const drink=game.drinkMachine
  if(drink?.filling){
