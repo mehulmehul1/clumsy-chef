@@ -1,4 +1,20 @@
 export type ParticleKind = 'circle' | 'spark' | 'ring' | 'smoke' | 'confetti' | 'ember';
+export type FeedbackTier = 'small' | 'medium' | 'heavy';
+
+export interface FeedbackTierOptions {
+  /** Optional primary actor id to freeze via per-actor micro-hitstop instead of global hitstop */
+  actorId?: string | number;
+  /** Optional secondary actor id (e.g. victim/target) for reciprocal micro-hitstop */
+  secondaryActorId?: string | number;
+  /** Optional directional angle (radians) for medium/heavy spark bursts */
+  angle?: number;
+  /** Optional directional spread (radians) when angle is specified */
+  spread?: number;
+  /** Set false to suppress hit-stop for this tier trigger */
+  hitStop?: boolean;
+  /** Force global hit-stop even when actorId is supplied */
+  useGlobalHitStop?: boolean;
+}
 
 interface Particle {
   active: boolean;
@@ -71,6 +87,7 @@ export class JuiceEngine {
   private targetTimeScale = 1;
   private slowMoTimer = 0;
   public freezeTimer = 0;
+  private readonly actorFreezeTimers = new Map<string, number>();
 
   // Screen flash
   private flashAlpha = 0;
@@ -125,6 +142,7 @@ export class JuiceEngine {
     this.targetTimeScale = 1;
     this.slowMoTimer = 0;
     this.freezeTimer = 0;
+    this.actorFreezeTimers.clear();
     this.flashAlpha = 0;
     this.floatingTexts.length = 0;
     for (let i = 0; i < POOL_SIZE; i++) {
@@ -145,6 +163,79 @@ export class JuiceEngine {
 
   public hitStop(durationSeconds: number): void {
     this.freezeTimer = Math.max(this.freezeTimer, durationSeconds);
+  }
+
+  /**
+   * Triggers a micro-hitstop freeze for a single actor (in milliseconds)
+   * while leaving the rest of the world running smoothly.
+   */
+  public triggerActorFreeze(id: string | number, ms: number): void {
+    const seconds = Math.max(0, ms) * 0.001;
+    if (seconds <= 0) return;
+    const key = String(id);
+    const prev = this.actorFreezeTimers.get(key) ?? 0;
+    if (seconds > prev) {
+      this.actorFreezeTimers.set(key, seconds);
+    }
+  }
+
+  /** Returns true while the given actor has an active micro-hitstop freeze. */
+  public isActorFrozen(id: string | number): boolean {
+    return (this.actorFreezeTimers.get(String(id)) ?? 0) > 0;
+  }
+
+  /**
+   * Proportional feedback helper calibrated to small / medium / heavy impact tiers:
+   * - small: 0.12 trauma, 3 particles, no hit-stop
+   * - medium: 0.32 trauma, 50ms hit-stop (per-actor if actorId given), 9 directional sparks, subtle flash
+   * - heavy: 0.68 trauma, 90ms hit-stop (per-actor if actorId given), 20 particles + radial ring, flash + brief recoil slow-mo
+   */
+  public triggerFeedbackTier(
+    tier: FeedbackTier,
+    x: number,
+    y: number,
+    color = '#FFD166',
+    options?: FeedbackTierOptions
+  ): void {
+    const allowHitStop = options?.hitStop !== false;
+    const applyHitStop = (ms: number): void => {
+      if (!allowHitStop || ms <= 0) return;
+      if (options?.actorId !== undefined && !options.useGlobalHitStop) {
+        this.triggerActorFreeze(options.actorId, ms);
+        if (options.secondaryActorId !== undefined) {
+          this.triggerActorFreeze(options.secondaryActorId, ms);
+        }
+      } else {
+        this.hitStop(ms * 0.001);
+      }
+    };
+
+    switch (tier) {
+      case 'small': {
+        this.addTrauma(0.12);
+        this.spawnBurst(x, y, color, 3, 70, 190);
+        break;
+      }
+      case 'medium': {
+        this.addTrauma(0.32);
+        applyHitStop(50);
+        const spread = options?.angle !== undefined ? (options.spread ?? Math.PI * 0.75) : Math.PI * 2;
+        this.spawnSparks(x, y, color, 9, options?.angle, spread);
+        this.flash(color, 0.14, 5.5);
+        break;
+      }
+      case 'heavy': {
+        this.addTrauma(0.68);
+        applyHitStop(90);
+        const spread = options?.angle !== undefined ? (options.spread ?? Math.PI * 0.9) : Math.PI * 2;
+        this.spawnSparks(x, y, color, 12, options?.angle, spread);
+        this.spawnBurst(x, y, color, 8, 160, 480);
+        this.spawnRing(x, y, color, 180, 0.4, 8);
+        this.flash(color, 0.24, 4.2);
+        this.setSlowMo(0.45, 0.16);
+        break;
+      }
+    }
   }
 
   public setSlowMo(scale: number, durationSeconds: number): void {
@@ -207,6 +298,18 @@ export class JuiceEngine {
     if (this.freezeTimer > 0) {
       this.freezeTimer = Math.max(0, this.freezeTimer - rawDt);
       simDt = 0;
+    }
+
+    // Per-actor micro-hitstop timers always tick in real time so freezes release predictably
+    if (this.actorFreezeTimers.size > 0) {
+      for (const [id, remaining] of this.actorFreezeTimers) {
+        const next = remaining - rawDt;
+        if (next <= 0) {
+          this.actorFreezeTimers.delete(id);
+        } else {
+          this.actorFreezeTimers.set(id, next);
+        }
+      }
     }
 
     // Particles still tick slightly during hit-stop (at 20%) so impacts feel electric

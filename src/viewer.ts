@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { FoodMeshFactory } from './render3d/FoodMeshFactory';
 import { KitchenSetBuilder } from './render3d/KitchenSetBuilder';
@@ -36,7 +36,8 @@ export interface AssetEntry {
 
 class AssetViewerApp {
   private canvas: HTMLCanvasElement;
-  private renderer: THREE.WebGLRenderer;
+  private renderer: THREE.WebGPURenderer;
+  private isReady = false;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
@@ -56,6 +57,8 @@ class AssetViewerApp {
   private foodFactory: FoodMeshFactory;
   private kitchenBuilder: KitchenSetBuilder;
   private ratRig: RatChefRig;
+  private activeThief: LilliputThief | null = null;
+  private thiefSlapTimer = 0;
 
   // State
   private assets: AssetEntry[] = [];
@@ -71,16 +74,14 @@ class AssetViewerApp {
     this.canvas = document.getElementById('orbit-canvas') as HTMLCanvasElement;
     if (!this.canvas) throw new Error('Could not find #orbit-canvas element');
 
-    // Setup WebGL Renderer
-    this.renderer = new THREE.WebGLRenderer({
+    // Setup WebGPU Renderer (with automatic WebGL2 fallback)
+    this.renderer = new THREE.WebGPURenderer({
       canvas: this.canvas,
       antialias: true,
-      powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(this.canvas.clientWidth, this.canvas.clientHeight, false);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
 
@@ -93,8 +94,8 @@ class AssetViewerApp {
     this.camera = new THREE.PerspectiveCamera(40, aspect, 0.1, 100);
     this.camera.position.set(0, 2.2, 4.2);
 
-    // Orbit Controls
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    // Orbit Controls (use canvas DOM element directly before WebGPU init completes)
+    this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
     this.controls.maxDistance = 18;
@@ -148,15 +149,24 @@ class AssetViewerApp {
     this.setupUI();
     this.setupEventListeners();
 
-    // Select first asset by default
-    if (this.assets.length > 0) {
-      this.selectAsset(this.assets[0]);
+    // Select requested ?asset=<id> query param or first asset by default
+    const requestedId = new URLSearchParams(window.location.search).get('asset');
+    const initialAsset =
+      (requestedId ? this.assets.find((a) => a.id === requestedId) : undefined) ?? this.assets[0];
+    if (initialAsset) {
+      this.selectAsset(initialAsset);
     }
 
     // Animation Loop
     window.addEventListener('resize', () => this.onResize());
-    this.onResize();
+    void this.initRendererAsync();
     this.animate();
+  }
+
+  private async initRendererAsync(): Promise<void> {
+    await this.renderer.init();
+    this.onResize();
+    this.isReady = true;
   }
 
   // --------------------------------------------------------------------------
@@ -165,7 +175,7 @@ class AssetViewerApp {
   private buildPedestal(): void {
     // 1. Dark chamfered cylindrical podium
     const cylGeo = new THREE.CylinderGeometry(2.4, 2.6, 0.28, 64);
-    const cylMat = new THREE.MeshStandardMaterial({
+    const cylMat = new THREE.MeshStandardNodeMaterial({
       color: 0x161a26,
       roughness: 0.6,
       metalness: 0.2,
@@ -177,7 +187,7 @@ class AssetViewerApp {
 
     // 2. Glowing cyan/gold rim accent ring
     const ringGeo = new THREE.TorusGeometry(2.42, 0.022, 16, 64);
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4 });
+    const ringMat = new THREE.MeshBasicNodeMaterial({ color: 0x06b6d4 });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.rotation.x = Math.PI / 2;
     ring.position.y = 0.001;
@@ -186,7 +196,7 @@ class AssetViewerApp {
     // 3. Subtle circular concentric rings for scale inspection
     for (let r = 0.6; r <= 2.0; r += 0.5) {
       const lineGeo = new THREE.RingGeometry(r - 0.005, r + 0.005, 64);
-      const lineMat = new THREE.MeshBasicMaterial({
+      const lineMat = new THREE.MeshBasicNodeMaterial({
         color: 0x2e344d,
         side: THREE.DoubleSide,
       });
@@ -573,15 +583,47 @@ class AssetViewerApp {
       },
       {
         id: 'lilliput-thief',
-        name: 'Lilliput Food Thief',
+        name: 'Bandit Street Rat (Thief)',
         category: 'characters',
         icon: '🦝',
-        desc: 'Sneaky little masked rodent who darts across the kitchen to steal burger ingredients.',
-        build: () => {
+        desc: 'Detailed Bandit Street Rat in striped burglar tunic, knit beanie, domino mask, red bandana, leather belt, canvas loot sack & lifted snack cargo.',
+        controls: [
+          {
+            id: 'cargo',
+            label: 'Stolen Cargo',
+            type: 'select',
+            value: 'fry',
+            options: [
+              { label: 'Golden Fry Baton', value: 'fry' },
+              { label: 'Heirloom Tomato', value: 'tomato' },
+            ],
+          },
+          {
+            id: 'slap',
+            label: 'Trigger Bonk Starburst',
+            type: 'button',
+            value: null,
+            action: () => {
+              this.thiefSlapTimer = 1.25;
+            },
+          },
+        ],
+        build: (p) => {
           const thief = new LilliputThief();
-          const group = thief.group.clone();
-          group.scale.set(2.0, 2.0, 2.0);
-          return group;
+          thief.setCarriedItemKind(p.cargo === 'tomato' ? 'tomato' : 'fry');
+          // Run one active update so actorGroup is grounded & group.visible = true instead of hidden!
+          thief.update(0.016, {
+            active: true,
+            x: 960,
+            y: 540,
+            angle: Math.PI * 0.5,
+            scurryPhase: 0,
+            slapped: false,
+          });
+          thief.group.scale.set(2.0, 2.0, 2.0);
+          this.activeThief = thief;
+          this.thiefSlapTimer = 0;
+          return thief.group;
         },
       },
 
@@ -697,6 +739,9 @@ class AssetViewerApp {
 
   private rebuildActiveObject(): void {
     if (!this.activeAsset) return;
+
+    this.activeThief = null;
+    this.thiefSlapTimer = 0;
 
     // Clean previous
     while (this.activeObjectGroup.children.length > 0) {
@@ -1023,6 +1068,16 @@ class AssetViewerApp {
   }
 
   private applyShadingMode(root: THREE.Object3D): void {
+    if (this.shadingMode === 'studio') {
+      this.sunLight.intensity = 2.25;
+      this.hemiLight.intensity = 1.05;
+    } else if (this.shadingMode === 'flat') {
+      this.sunLight.intensity = 0.25;
+      this.hemiLight.intensity = 2.25;
+    } else {
+      this.sunLight.intensity = 1.8;
+      this.hemiLight.intensity = 0.85;
+    }
     root.traverse((child) => {
       if (child instanceof THREE.Mesh && child.material) {
         if (Array.isArray(child.material)) {
@@ -1035,9 +1090,25 @@ class AssetViewerApp {
   }
 
   private disposeHierarchy(obj: THREE.Object3D): void {
+    let isSharedStation = false;
+    let cur: THREE.Object3D | null = obj;
+    while (cur) {
+      if (cur === this.kitchenBuilder.group || cur === this.ratRig.group) {
+        isSharedStation = true;
+        break;
+      }
+      cur = cur.parent;
+    }
+    // Never dispose shared geometries from cloned kitchen stations or cached rig parts
+    if (isSharedStation || obj.name === 'KitchenSet' || obj.name === 'RatChefRig') return;
     obj.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        if (child.geometry) child.geometry.dispose();
+      if (child instanceof THREE.Mesh && child.geometry) {
+        const isShared =
+          this.kitchenBuilder.group.getObjectByProperty('geometry', child.geometry) ||
+          this.ratRig.group.getObjectByProperty('geometry', child.geometry);
+        if (!isShared) {
+          child.geometry.dispose();
+        }
       }
     });
   }
@@ -1099,8 +1170,25 @@ class AssetViewerApp {
       this.ratRig.update(0.016, dummyState, [dummyHand, dummyHand], []);
     }
 
+    // Live scurrying & bonk starburst preview for Bandit Street Rat
+    if (this.activeAsset?.id === 'lilliput-thief' && this.activeThief) {
+      if (this.thiefSlapTimer > 0) {
+        this.thiefSlapTimer = Math.max(0, this.thiefSlapTimer - 0.016);
+      }
+      this.activeThief.update(0.016, {
+        active: true,
+        x: 960,
+        y: 540,
+        angle: Math.PI * 0.5,
+        scurryPhase: performance.now() * 0.005,
+        slapped: this.thiefSlapTimer > 0,
+      });
+    }
+
     this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    if (this.isReady) {
+      this.renderer.render(this.scene, this.camera);
+    }
   };
 }
 

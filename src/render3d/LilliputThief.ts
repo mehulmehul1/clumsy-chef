@@ -1,14 +1,14 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import {
   TOON_PALETTE,
+  getStationSurfaceY,
   toWorldX,
-  toWorldY,
   toWorldZ,
   type RenderRatPayload,
 } from './Render3DTypes';
 import {
+  attachOutline,
   createHighlightMaterial,
-  createOutlineMaterial,
   createToonMaterial,
 } from './ToonShaders';
 
@@ -28,7 +28,7 @@ class ImpactStarburst {
 
   constructor() {
     const starGoldMat = createHighlightMaterial('#FFE600');
-    const starRedMat = createToonMaterial('#FF2E5B', { steps: 3 });
+    const starRedMat = createToonMaterial('#FF2E5B');
     const whiteMat = createHighlightMaterial('#FFFFFF', 0.9);
 
     // 1. 10-point 3D cartoon starburst mesh
@@ -146,37 +146,48 @@ class ImpactStarburst {
   }
 
   public destroy(): void {
-    this.starMesh.geometry.dispose();
-    this.shockwaveRing.geometry.dispose();
+    this.group.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.geometry?.dispose();
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach((m) => m.dispose());
+        } else {
+          mesh.material?.dispose();
+        }
+      }
+    });
   }
 }
 
 /**
- * LilliputThief: The Level 19+ Counter Hazard!
- * A 4-inch tall cartoon explorer / mischievous mini-fairy:
- * - Tiny aviator leather cap with brass-framed glass goggles.
- * - Green leaf tunic with stitched scalloped hem and buckled belt.
- * - Rapidly fluttering iridescent dragonfly wings (45 Hz).
- * - Sneaks onto counter, heists oversized fries or tomatoes, hoists overhead in strained V-pose.
- * - When bonked/slapped by a paw: pinwheels comically in 3D arc with dizzy spiral eyes and drops food with a starburst!
+ * LilliputThief (Bandit Street Rat Hazard, Lv 19+):
+ * Sleek umber fur (`TOON_PALETTE.banditFur`), black burglar eye mask,
+ * knotted red bandana, pink pointy ears, curled whip tail, and rapid scurrying feet.
+ * Hoists oversized fries or tomatoes overhead; pinwheels comically when slapped!
  */
 export class LilliputThief {
   public readonly group = new THREE.Group();
 
-  // Root actor group
+  // Root actor & contact shadow
   private readonly actorGroup = new THREE.Group();
+  private readonly contactShadow: THREE.Mesh;
   private readonly headGroup = new THREE.Group();
   private readonly torsoGroup = new THREE.Group();
+  private readonly leftEarGroup = new THREE.Group();
+  private readonly rightEarGroup = new THREE.Group();
+  private readonly noseMesh: THREE.Mesh;
+  private readonly leftBrow: THREE.Mesh;
+  private readonly rightBrow: THREE.Mesh;
+  private readonly beaniePom: THREE.Mesh;
+  private readonly bandanaTailL: THREE.Mesh;
+  private readonly bandanaTailR: THREE.Mesh;
+  private readonly lootSackGroup = new THREE.Group();
   private readonly leftArm = new THREE.Group();
   private readonly rightArm = new THREE.Group();
   private readonly leftLeg = new THREE.Group();
   private readonly rightLeg = new THREE.Group();
-
-  // Wings
-  private readonly leftForewing: THREE.Mesh;
-  private readonly leftHindwing: THREE.Mesh;
-  private readonly rightForewing: THREE.Mesh;
-  private readonly rightHindwing: THREE.Mesh;
+  private readonly whipTailGroup = new THREE.Group();
 
   // Face features
   private readonly normalEyesGroup = new THREE.Group();
@@ -184,8 +195,8 @@ export class LilliputThief {
 
   // Hoisted oversized food item
   private readonly foodCargoGroup = new THREE.Group();
-  private readonly giantFryMesh: THREE.Mesh;
-  private readonly giantTomatoMesh: THREE.Mesh;
+  private readonly giantFryMesh: THREE.Group;
+  private readonly giantTomatoMesh: THREE.Group;
 
   // VFX
   private readonly starburst: ImpactStarburst;
@@ -199,266 +210,414 @@ export class LilliputThief {
   private carryingItemKind: 'fry' | 'tomato' = 'fry';
 
   constructor(scene?: THREE.Scene) {
-    // Overall Lilliputian character is ~0.42 units tall (~4 inches tall relative to kitchen props)
+    // 1.48x expressive stylized character scale so details pop crisp from the overhead kitchen camera
+    this.actorGroup.scale.setScalar(1.48);
     this.group.add(this.actorGroup);
 
-    // --- MATERIALS ---
-    const skinMat = createToonMaterial('#FFDFC4', { steps: 3 });
-    const capLeatherMat = createToonMaterial('#5D3A1A', { steps: 3 });
-    const brassMat = createHighlightMaterial('#D4AF37');
-    const goggleLensMat = createToonMaterial('#A5F3FC', { transparent: true, opacity: 0.85 });
-    const leafTunicMat = createToonMaterial('#4EBA47', { steps: 3 });
-    const leafDarkMat = createToonMaterial('#2E8028', { steps: 3 });
-    const beltMat = createToonMaterial('#3D2314', { steps: 3 });
-    const buckleMat = createHighlightMaterial('#F59E0B');
-    const bootMat = createToonMaterial('#4A2E18', { steps: 3 });
-    const wingMat = createToonMaterial('#E0F7FA', {
+    // Soft warm-plum ground contact shadow beneath scurrying bandit
+    const shadowMat = new THREE.MeshBasicNodeMaterial({
+      color: 0x4b243f,
       transparent: true,
-      opacity: 0.65,
-      side: THREE.DoubleSide,
+      opacity: 0.34,
+      depthWrite: false,
     });
-    const eyeWhiteMat = createHighlightMaterial('#FFFFFF');
-    const eyeBlackMat = createToonMaterial('#1A1412');
-    const fryMat = createToonMaterial('#F6BE3C', { steps: 3 });
-    const tomatoMat = createToonMaterial('#DE2F28', { steps: 3 });
+    this.contactShadow = new THREE.Mesh(new THREE.CircleGeometry(0.28, 18), shadowMat);
+    this.contactShadow.rotation.x = -Math.PI / 2;
+    this.group.add(this.contactShadow);
 
-    // --- 1. HEAD & AVIATOR CAP ---
-    this.headGroup.position.set(0, 0.32, 0);
+    // --- MATERIALS (Ghibli / Grease-Pencil Street Bandit Rat) ---
+    const furMat = createToonMaterial(TOON_PALETTE.banditFur, { inkSpeckle: 0.05 });
+    const furHighlightMat = createToonMaterial('#7D4E38', { glossy: 0.2 });
+    const cheekMat = createToonMaterial('#C8A286', { glossy: 0.15 });
+    const bellyMat = createToonMaterial('#EBD5C1');
+    const earPinkMat = createToonMaterial('#FF8DA1', { glossy: 0.25 });
+    const noseMat = createToonMaterial('#FF5C80', { glossy: 0.9 });
+    const maskMat = createToonMaterial('#191417', { glossy: 0.3 });
+    const sweaterDarkMat = createToonMaterial('#252028', { glossy: 0.15 });
+    const sweaterCreamMat = createToonMaterial('#F7EDE2', { glossy: 0.1 });
+    const bandanaMat = createToonMaterial('#E11D48', { glossy: 0.3 });
+    const bandanaTrimMat = createHighlightMaterial('#FDA4AF');
+    const sackMat = createToonMaterial('#D6A86E', { inkSpeckle: 0.06 });
+    const leatherMat = createToonMaterial('#3E251A', { glossy: 0.4 });
+    const brassMat = createToonMaterial('#F59E0B', { glossy: 0.85 });
+    const gloveMat = createToonMaterial('#1F242D', { glossy: 0.35 });
+    const leafDarkMat = createToonMaterial(TOON_PALETTE.lettuceDark, { glossy: 0.4 });
+    const eyeWhiteMat = createHighlightMaterial('#FFFFFF');
+    const eyeBlackMat = createToonMaterial('#141013');
+    const fryMat = createToonMaterial(TOON_PALETTE.fryPotato, { glossy: 0.35 });
+    const tomatoMat = createToonMaterial(TOON_PALETTE.tomatoSkin, { glossy: 0.88, rimStrength: 0.45 });
+
+    // --- 1. EXPRESSIVE BANDIT HEAD, CHEEKS, DOMINO MASK & KNIT BEANIE ---
+    this.headGroup.position.set(0, 0.33, -0.02);
     this.actorGroup.add(this.headGroup);
 
-    // Head sphere
-    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), skinMat);
-    headMesh.castShadow = true;
-    this.headGroup.add(headMesh);
+    // Pear-shaped furry cranium
+    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), furMat);
+    cranium.scale.set(1.04, 0.90, 1.12);
+    cranium.castShadow = true;
+    attachOutline(cranium, 0.014);
+    this.headGroup.add(cranium);
 
-    // Button nose
-    const noseMesh = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), skinMat);
-    noseMesh.position.set(0, 0, -0.095);
-    this.headGroup.add(noseMesh);
-
-    // Aviator leather cap dome
-    const capDome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.105, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      capLeatherMat
-    );
-    capDome.position.y = 0.01;
-    this.headGroup.add(capDome);
-
-    // Ear flaps
-    const leftFlap = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.08, 0.04), capLeatherMat);
-    leftFlap.position.set(-0.098, -0.02, 0);
-    leftFlap.rotation.z = -0.15;
-    this.headGroup.add(leftFlap);
-
-    const rightFlap = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.08, 0.04), capLeatherMat);
-    rightFlap.position.set(0.098, -0.02, 0);
-    rightFlap.rotation.z = 0.15;
-    this.headGroup.add(rightFlap);
-
-    // Aviator goggles perched on forehead
-    const goggleBridge = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.015, 0.01), brassMat);
-    goggleBridge.position.set(0, 0.05, -0.098);
-    this.headGroup.add(goggleBridge);
-
-    for (let side = -1; side <= 1; side += 2) {
-      // Brass rim
-      const goggleRim = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.007, 6, 14), brassMat);
-      goggleRim.position.set(side * 0.045, 0.05, -0.095);
-      this.headGroup.add(goggleRim);
-
-      // Glass lens
-      const goggleLens = new THREE.Mesh(new THREE.CircleGeometry(0.025, 12), goggleLensMat);
-      goggleLens.position.set(side * 0.045, 0.05, -0.096);
-      this.headGroup.add(goggleLens);
+    // Fluffy twin tan cheeks blending organically into arched muzzle bridge
+    for (const s of [-1, 1]) {
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), cheekMat);
+      cheek.scale.set(1.05, 0.82, 0.95);
+      cheek.position.set(s * 0.058, -0.028, -0.078);
+      this.headGroup.add(cheek);
     }
 
-    // Normal expressive anime eyes
-    this.headGroup.add(this.normalEyesGroup);
-    for (let side = -1; side <= 1; side += 2) {
-      const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), eyeWhiteMat);
-      eyeWhite.scale.set(0.9, 1.2, 0.4);
-      eyeWhite.position.set(side * 0.038, 0.01, -0.088);
-      this.normalEyesGroup.add(eyeWhite);
+    const muzzleBridge = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), furHighlightMat);
+    muzzleBridge.scale.set(0.88, 0.72, 1.35);
+    muzzleBridge.position.set(0, -0.015, -0.105);
+    this.headGroup.add(muzzleBridge);
 
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), eyeBlackMat);
-      pupil.position.set(side * 0.038, 0.01, -0.098);
-      this.normalEyesGroup.add(pupil);
+    // Pink twitching button nose + crisp gleam pill
+    this.noseMesh = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), noseMat);
+    this.noseMesh.scale.set(1.15, 0.9, 1.0);
+    this.noseMesh.position.set(0, -0.010, -0.175);
+    this.headGroup.add(this.noseMesh);
+
+    const noseShine = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 6), eyeWhiteMat);
+    noseShine.position.set(-0.009, 0.009, -0.022);
+    this.noseMesh.add(noseShine);
+
+    // Sculpted domino burglar eye mask (twin oval lenses + bridge)
+    const maskBridge = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.026, 0.03), maskMat);
+    maskBridge.position.set(0, 0.028, -0.105);
+    this.headGroup.add(maskBridge);
+    for (const s of [-1, 1]) {
+      const dominoLobe = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.028, 16), maskMat);
+      dominoLobe.rotation.x = Math.PI * 0.5;
+      dominoLobe.scale.set(1.18, 1.0, 0.86);
+      dominoLobe.position.set(s * 0.050, 0.028, -0.098);
+      dominoLobe.rotation.z = s * -0.16;
+      this.headGroup.add(dominoLobe);
     }
 
-    // Dizzy spiral eyes (active on slap)
-    this.headGroup.add(this.dizzyEyesGroup);
-    this.dizzyEyesGroup.visible = false;
-    for (let side = -1; side <= 1; side += 2) {
-      const spiralPts: THREE.Vector3[] = [];
-      for (let t = 0; t < 30; t++) {
-        const theta = (t / 30) * 3 * Math.PI * 2;
-        const r = (t / 30) * 0.022;
-        spiralPts.push(new THREE.Vector3(Math.cos(theta) * r, Math.sin(theta) * r, 0));
-      }
-      const spiral = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(spiralPts),
-        new THREE.LineBasicMaterial({ color: 0x1a1412, linewidth: 2 })
-      );
-      spiral.position.set(side * 0.038, 0.01, -0.098);
-      this.dizzyEyesGroup.add(spiral);
-    }
-
-    // Mischievous smirk mouth
-    const smirkCurve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(-0.025, -0.035, -0.09),
-      new THREE.Vector3(0.005, -0.045, -0.092),
-      new THREE.Vector3(0.028, -0.028, -0.088)
-    );
-    const smirk = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints(smirkCurve.getPoints(8)),
-      new THREE.LineBasicMaterial({ color: 0x4a1810, linewidth: 2 })
-    );
+    // Cheeky open smirk + twin buck teeth
+    const smirk = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.007, 6, 12, Math.PI * 0.85), eyeBlackMat);
+    smirk.rotation.set(Math.PI * 0.42, 0, Math.PI * 1.08);
+    smirk.position.set(0, -0.048, -0.125);
     this.headGroup.add(smirk);
 
-    // --- 2. TORSO & LEAF TUNIC ---
+    for (const s of [-1, 1]) {
+      const buckTooth = new THREE.Mesh(new THREE.BoxGeometry(0.017, 0.022, 0.012), eyeWhiteMat);
+      buckTooth.position.set(s * 0.012, -0.054, -0.145);
+      buckTooth.rotation.x = 0.14;
+      this.headGroup.add(buckTooth);
+    }
+
+    // Expressive angled mischievous eyebrows
+    const browGeo = new THREE.BoxGeometry(0.046, 0.012, 0.014);
+    this.leftBrow = new THREE.Mesh(browGeo, leatherMat);
+    this.leftBrow.position.set(-0.048, 0.068, -0.112);
+    this.leftBrow.rotation.z = -0.28;
+    this.headGroup.add(this.leftBrow);
+
+    this.rightBrow = new THREE.Mesh(browGeo, leatherMat);
+    this.rightBrow.position.set(0.048, 0.068, -0.112);
+    this.rightBrow.rotation.z = 0.28;
+    this.headGroup.add(this.rightBrow);
+
+    // Striped Burglar Knit Beanie + ribbed cuff + bouncy pom-pom
+    const beanieDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.104, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      sweaterDarkMat
+    );
+    beanieDome.position.set(0, 0.038, 0.008);
+    beanieDome.rotation.x = 0.18;
+    attachOutline(beanieDome, 0.012);
+    this.headGroup.add(beanieDome);
+
+    const beanieStripe = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.013, 8, 20), sweaterCreamMat);
+    beanieStripe.rotation.x = Math.PI * 0.5 + 0.18;
+    beanieStripe.position.set(0, 0.082, 0.016);
+    this.headGroup.add(beanieStripe);
+
+    const beanieCuff = new THREE.Mesh(new THREE.TorusGeometry(0.102, 0.020, 8, 22), sweaterDarkMat);
+    beanieCuff.rotation.x = Math.PI * 0.5 + 0.18;
+    beanieCuff.position.set(0, 0.045, 0.008);
+    this.headGroup.add(beanieCuff);
+
+    this.beaniePom = new THREE.Mesh(new THREE.SphereGeometry(0.030, 10, 8), bandanaMat);
+    this.beaniePom.position.set(0, 0.152, 0.042);
+    attachOutline(this.beaniePom, 0.010);
+    this.headGroup.add(this.beaniePom);
+
+    // Scooped dish rat ears (left ear has scrappy street-rat notch!)
+    for (const [side, earGrp] of [
+      [-1, this.leftEarGroup],
+      [1, this.rightEarGroup],
+    ] as const) {
+      earGrp.position.set(side * 0.098, 0.086, 0.016);
+      earGrp.rotation.set(0.28, side * -0.25, side * -0.46);
+
+      const earOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.060, 0.054, 0.020, 16), furMat);
+      earOuter.rotation.x = Math.PI * 0.5;
+      attachOutline(earOuter, 0.009);
+      earGrp.add(earOuter);
+
+      const earInner = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.036, 0.024, 14), earPinkMat);
+      earInner.rotation.x = Math.PI * 0.5;
+      earInner.position.z = -0.003;
+      earGrp.add(earInner);
+
+      if (side === -1) {
+        // Scrappy notched ear nick for bandit personality
+        const nick = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.024, 0.028), leatherMat);
+        nick.position.set(-0.048, 0.022, 0);
+        nick.rotation.z = 0.5;
+        earGrp.add(nick);
+      }
+      this.headGroup.add(earGrp);
+    }
+
+    // Gleaming cheeky bandit eyes + dual Ghibli catchlights
+    this.headGroup.add(this.normalEyesGroup);
+    for (const s of [-1, 1]) {
+      const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), eyeWhiteMat);
+      eyeWhite.scale.set(0.95, 1.15, 0.45);
+      eyeWhite.position.set(s * 0.046, 0.028, -0.114);
+      this.normalEyesGroup.add(eyeWhite);
+
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 8), eyeBlackMat);
+      pupil.position.set(s * 0.046, 0.028, -0.126);
+      this.normalEyesGroup.add(pupil);
+
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.006, 6, 6), eyeWhiteMat);
+      glint.position.set(s * 0.046 - 0.006, 0.035, -0.136);
+      this.normalEyesGroup.add(glint);
+    }
+
+    // Dizzy spinning rings (on bonk)
+    this.headGroup.add(this.dizzyEyesGroup);
+    this.dizzyEyesGroup.visible = false;
+    for (const s of [-1, 1]) {
+      const dizzyRing = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.006, 6, 16), eyeWhiteMat);
+      dizzyRing.position.set(s * 0.046, 0.028, -0.125);
+      const innerDot = new THREE.Mesh(new THREE.SphereGeometry(0.010, 6, 6), bandanaMat);
+      innerDot.position.z = 0.003;
+      dizzyRing.add(innerDot);
+      this.dizzyEyesGroup.add(dizzyRing);
+    }
+
+    // 6 Curved Bandit Whiskers (3 per cheek)
+    const whiskerGeo = new THREE.CylinderGeometry(0.0032, 0.0014, 0.135, 6);
+    whiskerGeo.rotateZ(Math.PI * 0.5);
+    for (const s of [-1, 1]) {
+      for (const [dy, ry] of [
+        [-0.016, 0.14],
+        [0.0, 0.0],
+        [0.016, -0.14],
+      ]) {
+        const whisker = new THREE.Mesh(whiskerGeo, eyeBlackMat);
+        whisker.position.set(s * 0.095, -0.020 + dy, -0.132);
+        whisker.rotation.set(0, s * -0.26, ry * s);
+        this.headGroup.add(whisker);
+      }
+    }
+
+    // --- 2. STRIPED BURGLAR TUNIC TORSO, BANDANA, UTILITY BELT, LOOT SACK & WHIP TAIL ---
     this.torsoGroup.position.set(0, 0.18, 0);
     this.actorGroup.add(this.torsoGroup);
 
-    // Tapered chest tunic
-    const tunicMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.065, 0.085, 0.15, 12),
-      leafTunicMat
-    );
-    tunicMesh.castShadow = true;
-    this.torsoGroup.add(tunicMesh);
+    // Chubby hunched striped sweater torso
+    const torsoMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.104, 0.18, 16), sweaterDarkMat);
+    torsoMesh.castShadow = true;
+    attachOutline(torsoMesh, 0.013);
+    this.torsoGroup.add(torsoMesh);
 
-    // Serrated scalloped leaf hem at waist
-    const leafHem = new THREE.Mesh(
-      new THREE.ConeGeometry(0.105, 0.06, 8),
-      leafDarkMat
-    );
-    leafHem.position.y = -0.075;
-    leafHem.rotation.x = Math.PI;
-    this.torsoGroup.add(leafHem);
+    // Cream French-burglar horizontal tunic stripes
+    for (const sy of [-0.045, 0.0, 0.045]) {
+      const rTop = THREE.MathUtils.lerp(0.104, 0.076, (sy + 0.09) / 0.18);
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(rTop + 0.004, rTop + 0.006, 0.022, 16), sweaterCreamMat);
+      stripe.position.y = sy;
+      this.torsoGroup.add(stripe);
+    }
 
-    // Leather belt with brass buckle
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.086, 0.022, 12), beltMat);
-    belt.position.y = -0.04;
+    // Furry chest tuft peeking above collar
+    const chestTuft = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), bellyMat);
+    chestTuft.scale.set(0.95, 0.75, 0.55);
+    chestTuft.position.set(0, 0.068, -0.055);
+    this.torsoGroup.add(chestTuft);
+
+    // Crimson knotted bandit bandana + front knot + flapping twin tails
+    const bandanaCollar = new THREE.Mesh(new THREE.TorusGeometry(0.080, 0.020, 8, 20), bandanaMat);
+    bandanaCollar.rotation.x = Math.PI * 0.5;
+    bandanaCollar.position.y = 0.080;
+    this.torsoGroup.add(bandanaCollar);
+
+    const bandanaKnot = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), bandanaMat);
+    bandanaKnot.position.set(0.012, 0.066, 0.082);
+    this.torsoGroup.add(bandanaKnot);
+
+    this.bandanaTailL = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.11, 6), bandanaMat);
+    this.bandanaTailL.position.set(-0.012, 0.062, 0.112);
+    this.bandanaTailL.rotation.set(-1.12, 0, 0.32);
+    this.torsoGroup.add(this.bandanaTailL);
+
+    this.bandanaTailR = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.095, 6), bandanaTrimMat);
+    this.bandanaTailR.position.set(0.036, 0.058, 0.106);
+    this.bandanaTailR.rotation.set(-1.05, 0, -0.38);
+    this.torsoGroup.add(this.bandanaTailR);
+
+    // Leather utility belt + brass buckle + coin pouch
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.100, 0.015, 6, 18), leatherMat);
+    belt.rotation.x = Math.PI * 0.5;
+    belt.position.y = -0.055;
     this.torsoGroup.add(belt);
 
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.024, 0.01), buckleMat);
-    buckle.position.set(0, -0.04, -0.088);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.028, 0.016), brassMat);
+    buckle.position.set(0, -0.055, -0.104);
     this.torsoGroup.add(buckle);
 
-    // --- 3. DRAGONFLY WINGS ---
-    // Translucent fluttering wings anchored to upper back
-    const wingAnchor = new THREE.Group();
-    wingAnchor.position.set(0, 0.04, 0.07);
-    this.torsoGroup.add(wingAnchor);
+    const sidePouch = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), brassMat);
+    sidePouch.scale.set(0.95, 1.15, 0.85);
+    sidePouch.position.set(-0.102, -0.058, -0.015);
+    attachOutline(sidePouch, 0.008);
+    this.torsoGroup.add(sidePouch);
 
-    // Wing geometry: slender elongated blade
-    const makeWingMesh = (length: number, width: number) => {
-      const shape = new THREE.Shape();
-      shape.moveTo(0, 0);
-      shape.quadraticCurveTo(width * 0.5, length * 0.4, width * 0.4, length);
-      shape.quadraticCurveTo(0, length * 1.05, -width * 0.4, length);
-      shape.quadraticCurveTo(-width * 0.5, length * 0.4, 0, 0);
-      return new THREE.Mesh(new THREE.ShapeGeometry(shape), wingMat);
-    };
+    // Bulging Canvas Thief Loot Sack slung across shoulder/back
+    this.lootSackGroup.position.set(0.095, 0.01, 0.075);
+    this.lootSackGroup.rotation.set(0.25, 0, -0.35);
+    const sackBody = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), sackMat);
+    sackBody.scale.set(0.95, 1.18, 0.88);
+    sackBody.castShadow = true;
+    attachOutline(sackBody, 0.011);
+    this.lootSackGroup.add(sackBody);
 
-    this.leftForewing = makeWingMesh(0.24, 0.065);
-    this.leftForewing.rotation.set(-0.25, 0, 1.1);
-    wingAnchor.add(this.leftForewing);
+    const sackTie = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.009, 6, 12), leatherMat);
+    sackTie.rotation.x = Math.PI * 0.5;
+    sackTie.position.y = 0.078;
+    this.lootSackGroup.add(sackTie);
 
-    this.leftHindwing = makeWingMesh(0.18, 0.055);
-    this.leftHindwing.rotation.set(-0.15, 0, 1.45);
-    wingAnchor.add(this.leftHindwing);
+    const sackFlap = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.048, 8), sackMat);
+    sackFlap.rotation.x = Math.PI;
+    sackFlap.position.y = 0.098;
+    this.lootSackGroup.add(sackFlap);
+    this.torsoGroup.add(this.lootSackGroup);
 
-    this.rightForewing = makeWingMesh(0.24, 0.065);
-    this.rightForewing.rotation.set(-0.25, 0, -1.1);
-    wingAnchor.add(this.rightForewing);
+    // Tapered expressive S-curve whip tail
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.06, 0.085),
+      new THREE.Vector3(0.04, -0.045, 0.21),
+      new THREE.Vector3(0.10, 0.035, 0.30),
+      new THREE.Vector3(0.02, 0.13, 0.33),
+    ]);
+    const tailMesh = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 16, 0.015, 8, false), earPinkMat);
+    attachOutline(tailMesh, 0.007);
+    this.whipTailGroup.add(tailMesh);
+    this.torsoGroup.add(this.whipTailGroup);
 
-    this.rightHindwing = makeWingMesh(0.18, 0.055);
-    this.rightHindwing.rotation.set(-0.15, 0, -1.45);
-    wingAnchor.add(this.rightHindwing);
+    // --- 3. SWEATER SLEEVES & FINGERED THIEF GLOVES (HOISTING CARGO) ---
+    const armGeo = new THREE.CylinderGeometry(0.024, 0.022, 0.16, 10);
+    for (const [side, armGrp] of [
+      [-1, this.leftArm],
+      [1, this.rightArm],
+    ] as const) {
+      armGrp.position.set(side * 0.095, 0.055, 0);
+      const sleeve = new THREE.Mesh(armGeo, sweaterDarkMat);
+      sleeve.position.y = 0.08;
+      armGrp.add(sleeve);
 
-    // --- 4. ARMS & HANDS (STRAINED HOIST POSE) ---
-    const armGeo = new THREE.CylinderGeometry(0.02, 0.018, 0.14, 8);
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.008, 6, 12), sweaterCreamMat);
+      cuff.rotation.x = Math.PI * 0.5;
+      cuff.position.y = 0.14;
+      armGrp.add(cuff);
 
-    // Left arm
-    this.leftArm.position.set(-0.085, 0.05, 0);
-    const leftArmMesh = new THREE.Mesh(armGeo, leafTunicMat);
-    leftArmMesh.position.y = 0.07;
-    this.leftArm.add(leftArmMesh);
-    const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), skinMat);
-    leftHand.position.y = 0.14;
-    this.leftArm.add(leftHand);
-    this.torsoGroup.add(this.leftArm);
+      const glove = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), gloveMat);
+      glove.position.y = 0.165;
+      attachOutline(glove, 0.008);
+      armGrp.add(glove);
 
-    // Right arm
-    this.rightArm.position.set(0.085, 0.05, 0);
-    const rightArmMesh = new THREE.Mesh(armGeo, leafTunicMat);
-    rightArmMesh.position.y = 0.07;
-    this.rightArm.add(rightArmMesh);
-    const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), skinMat);
-    rightHand.position.y = 0.14;
-    this.rightArm.add(rightHand);
-    this.torsoGroup.add(this.rightArm);
+      // Tiny thumb bump on glove
+      const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 6), gloveMat);
+      thumb.position.set(-side * 0.024, 0.165, -0.015);
+      armGrp.add(thumb);
 
-    // Default arms hoisted high overhead in a V-pose
+      this.torsoGroup.add(armGrp);
+    }
+
     this.leftArm.rotation.set(-0.35, 0, 0.45);
     this.rightArm.rotation.set(-0.35, 0, -0.45);
 
-    // --- 5. LEGS & EXPLORER BOOTS ---
-    const legGeo = new THREE.CylinderGeometry(0.022, 0.02, 0.11, 8);
+    // --- 4. RAPID SCURRYING HIND LEGS & BUCKLED BANDIT BOOTS ---
+    const legGeo = new THREE.CylinderGeometry(0.026, 0.022, 0.10, 10);
+    for (const [side, legGrp] of [
+      [-1, this.leftLeg],
+      [1, this.rightLeg],
+    ] as const) {
+      legGrp.position.set(side * 0.054, 0.10, 0);
+      const legMesh = new THREE.Mesh(legGeo, furMat);
+      legMesh.position.y = -0.05;
+      legGrp.add(legMesh);
 
-    // Left leg
-    this.leftLeg.position.set(-0.045, 0.11, 0);
-    const leftLegMesh = new THREE.Mesh(legGeo, leafDarkMat);
-    leftLegMesh.position.y = -0.055;
-    this.leftLeg.add(leftLegMesh);
-    const leftBoot = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.038, 0.065), bootMat);
-    leftBoot.position.set(0, -0.11, -0.015);
-    this.leftLeg.add(leftBoot);
-    this.actorGroup.add(this.leftLeg);
+      const bootCuff = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.009, 6, 12), leatherMat);
+      bootCuff.rotation.x = Math.PI * 0.5;
+      bootCuff.position.y = -0.082;
+      legGrp.add(bootCuff);
 
-    // Right leg
-    this.rightLeg.position.set(0.045, 0.11, 0);
-    const rightLegMesh = new THREE.Mesh(legGeo, leafDarkMat);
-    rightLegMesh.position.y = -0.055;
-    this.rightLeg.add(rightLegMesh);
-    const rightBoot = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.038, 0.065), bootMat);
-    rightBoot.position.set(0, -0.11, -0.015);
-    this.rightLeg.add(rightBoot);
-    this.actorGroup.add(this.rightLeg);
+      const bootBody = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.036, 0.082), leatherMat);
+      bootBody.position.set(0, -0.104, -0.020);
+      attachOutline(bootBody, 0.008);
+      legGrp.add(bootBody);
 
-    // --- 6. OVERSIZED HOISTED FOOD CARGO ---
-    // Hoisted above hands (~0.44 above actor center)
-    this.foodCargoGroup.position.set(0, 0.46, 0);
+      const toeCap = new THREE.Mesh(new THREE.SphereGeometry(0.023, 8, 8), leatherMat);
+      toeCap.position.set(0, -0.106, -0.058);
+      legGrp.add(toeCap);
+
+      this.actorGroup.add(legGrp);
+    }
+
+    // --- 5. OVERSIZED HOISTED FOOD CARGO (DETAILED GOLDEN FRY OR HEIRLOOM TOMATO) ---
+    this.foodCargoGroup.position.set(0, 0.48, 0);
     this.actorGroup.add(this.foodCargoGroup);
 
-    // Option A: Oversized cartoon golden French fry
-    const fryGeo = new THREE.BoxGeometry(0.12, 0.48, 0.12);
-    this.giantFryMesh = new THREE.Mesh(fryGeo, fryMat);
+    this.giantFryMesh = new THREE.Group();
+    const fryBody = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.44, 0.11), fryMat);
+    fryBody.castShadow = true;
+    attachOutline(fryBody, 0.014);
+    this.giantFryMesh.add(fryBody);
+    const toastTip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.114, 0.075, 0.114),
+      createToonMaterial('#B86214')
+    );
+    toastTip.position.y = 0.19;
+    this.giantFryMesh.add(toastTip);
     this.giantFryMesh.rotation.set(0.18, 0.35, Math.PI * 0.48);
-    this.giantFryMesh.castShadow = true;
     this.foodCargoGroup.add(this.giantFryMesh);
 
-    // Option B: Plump shiny tomato
-    const tomatoGeo = new THREE.SphereGeometry(0.16, 12, 10);
-    this.giantTomatoMesh = new THREE.Mesh(tomatoGeo, tomatoMat);
-    this.giantTomatoMesh.scale.set(1.15, 0.95, 1.15);
-    this.giantTomatoMesh.position.set(0, 0.06, 0);
-    this.giantTomatoMesh.castShadow = true;
+    this.giantTomatoMesh = new THREE.Group();
+    const tomatoBody = new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 12), tomatoMat);
+    tomatoBody.scale.set(1.12, 0.90, 1.12);
+    tomatoBody.position.set(0, 0.05, 0);
+    tomatoBody.castShadow = true;
+    attachOutline(tomatoBody, 0.014);
+    this.giantTomatoMesh.add(tomatoBody);
 
-    // Green tomato stem calyx
-    const calyx = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.04, 5), leafDarkMat);
-    calyx.position.y = 0.15;
-    this.giantTomatoMesh.add(calyx);
+    // 5 smooth outward calyx petals seated cleanly on top of tomato (zero clipping)
+    const leafGeo = new THREE.SphereGeometry(0.042, 8, 6);
+    leafGeo.scale(1.5, 0.28, 0.55);
+    for (let i = 0; i < 5; i++) {
+      const ang = (i * Math.PI * 2) / 5;
+      const leaf = new THREE.Mesh(leafGeo, leafDarkMat);
+      leaf.position.set(Math.cos(ang) * 0.055, 0.185, Math.sin(ang) * 0.055);
+      leaf.rotation.y = -ang;
+      leaf.rotation.z = -0.25;
+      this.giantTomatoMesh.add(leaf);
+    }
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.06, 6), leafDarkMat);
+    stem.position.set(0.008, 0.21, 0);
+    stem.rotation.z = -0.22;
+    this.giantTomatoMesh.add(stem);
 
     this.giantTomatoMesh.visible = false;
     this.foodCargoGroup.add(this.giantTomatoMesh);
 
-    // --- 7. IMPACT STARBURST VFX ---
+    // --- 6. IMPACT STARBURST VFX ---
     this.starburst = new ImpactStarburst();
     this.group.add(this.starburst.group);
 
-    // Initial state
     this.group.visible = false;
 
     if (scene) {
@@ -466,18 +625,12 @@ export class LilliputThief {
     }
   }
 
-  /**
-   * Toggle which oversized stolen food item the thief carries.
-   */
   public setCarriedItemKind(kind: 'fry' | 'tomato'): void {
     this.carryingItemKind = kind;
     this.giantFryMesh.visible = kind === 'fry';
     this.giantTomatoMesh.visible = kind === 'tomato';
   }
 
-  /**
-   * Main update routine wired directly to game logic RenderRatPayload.
-   */
   public update(dt: number, rat: RenderRatPayload): void {
     this.animTime += dt;
     this.starburst.update(dt);
@@ -490,29 +643,26 @@ export class LilliputThief {
 
     this.group.visible = true;
 
-    // --- CHECK SLAPPED TRANSITION ---
     if (rat.slapped && !this.wasSlapped) {
       this.wasSlapped = true;
       this.slapAirTime = 0;
 
-      // Spawn comic bonk starburst at impact position
-      const impactPos = new THREE.Vector3(toWorldX(rat.x), 0.35, toWorldZ(rat.y));
+      const surfY = getStationSurfaceY(rat.x, rat.y);
+      const impactPos = new THREE.Vector3(toWorldX(rat.x), surfY + 0.42, toWorldZ(rat.y));
       this.starburst.trigger(impactPos);
 
-      // Pinwheel tumbling trajectory launch
       this.pinwheelPos.copy(impactPos);
-      const flingDirX = rat.x < 960 ? -3.8 : 3.8;
-      this.pinwheelVelocity.set(flingDirX, 5.2, -3.2);
+      const flingDirX = rat.x < 960 ? -4.0 : 4.0;
+      this.pinwheelVelocity.set(flingDirX, 5.6, -3.4);
 
-      // Switch to dizzy spiral eyes
       this.normalEyesGroup.visible = false;
       this.dizzyEyesGroup.visible = true;
+      this.contactShadow.visible = false;
     }
 
     if (rat.slapped) {
-      // --- BONKED / SLAPPED PINWHEEL TUMBLE ---
       this.slapAirTime += dt;
-      this.pinwheelVelocity.y -= 13.5 * dt; // Strong gravity
+      this.pinwheelVelocity.y -= 13.5 * dt;
 
       this.pinwheelPos.x += this.pinwheelVelocity.x * dt;
       this.pinwheelPos.y += this.pinwheelVelocity.y * dt;
@@ -520,23 +670,16 @@ export class LilliputThief {
 
       this.actorGroup.position.copy(this.pinwheelPos);
 
-      // Wild cartoon pinwheel rotation on all axes
       this.actorGroup.rotation.x += dt * 24;
       this.actorGroup.rotation.y += dt * 18;
       this.actorGroup.rotation.z += dt * 32;
 
-      // Rotate dizzy spiral eyes
       for (const spiral of this.dizzyEyesGroup.children) {
         spiral.rotation.z += dt * 16;
       }
 
-      // Dropped food detaches and hurtles away
       this.foodCargoGroup.position.y += dt * 1.8;
       this.foodCargoGroup.rotation.x += dt * 12;
-
-      // Flap wings erratically
-      this.leftForewing.rotation.y = Math.sin(this.animTime * 60) * 0.8;
-      this.rightForewing.rotation.y = -Math.sin(this.animTime * 60) * 0.8;
 
       if (this.pinwheelPos.y < -2.0) {
         this.group.visible = false;
@@ -544,50 +687,66 @@ export class LilliputThief {
       return;
     }
 
-    // --- ACTIVE SNEAKING & HEIST ON COUNTER ---
+    // Active sneaky Bandit Street Rat scurry grounded cleanly on exact kitchen station deck
     this.wasSlapped = false;
     this.normalEyesGroup.visible = true;
     this.dizzyEyesGroup.visible = false;
+    this.contactShadow.visible = true;
 
     const worldX = toWorldX(rat.x);
     const worldZ = toWorldZ(rat.y);
+    const surfY = getStationSurfaceY(rat.x, rat.y);
 
-    // Strained running step bounce
-    const stepBob = Math.abs(Math.sin(rat.scurryPhase * 2.2)) * 0.035;
-    const worldY = toWorldY(12, 0.02) + stepBob;
+    const stepBob = Math.abs(Math.sin(rat.scurryPhase * 2.6)) * 0.042;
+    const worldY = surfY + 0.034 + stepBob;
 
     this.actorGroup.position.set(worldX, worldY, worldZ);
     this.actorGroup.rotation.set(0, -rat.angle + Math.PI * 0.5, 0);
 
-    // Strained backward lean under oversized heavy food
-    this.torsoGroup.rotation.x = -0.16;
-    this.headGroup.rotation.x = 0.12;
+    this.contactShadow.position.set(worldX, surfY + 0.008, worldZ);
+    const shScale = THREE.MathUtils.clamp(1.0 + stepBob * 2.2, 0.9, 1.25);
+    this.contactShadow.scale.set(shScale, shScale, 1);
 
-    // Food wobble as thief runs
-    const foodWobble = Math.sin(rat.scurryPhase * 2.5) * 0.06;
-    this.foodCargoGroup.position.set(foodWobble * 0.5, 0.46 + Math.abs(foodWobble) * 0.3, 0);
-    this.foodCargoGroup.rotation.z = foodWobble;
+    // Sneaky forward hunch + head bob + nose twitch + bandana & loot-sack jiggle
+    this.torsoGroup.rotation.x = -0.22;
+    this.headGroup.rotation.x = 0.18 + Math.sin(rat.scurryPhase * 5.2) * 0.05;
+    this.noseMesh.position.y = -0.010 + Math.sin(this.animTime * 22) * 0.004;
+    this.beaniePom.rotation.z = Math.sin(rat.scurryPhase * 5.0) * 0.22;
+    this.leftEarGroup.rotation.z = 0.46 + Math.sin(rat.scurryPhase * 3.8) * 0.08;
+    this.rightEarGroup.rotation.z = -0.46 - Math.sin(rat.scurryPhase * 3.8) * 0.08;
+    this.bandanaTailL.rotation.x = -1.12 + Math.sin(this.animTime * 16) * 0.25;
+    this.bandanaTailR.rotation.x = -1.05 + Math.cos(this.animTime * 18) * 0.25;
+    this.lootSackGroup.rotation.x = 0.25 + Math.sin(rat.scurryPhase * 5.2) * 0.14;
 
-    // Running leg stride
-    const stride = Math.sin(rat.scurryPhase * 2.4) * 0.75;
+    const foodWobble = Math.sin(rat.scurryPhase * 2.5) * 0.07;
+    this.foodCargoGroup.position.set(foodWobble * 0.5, 0.48 + Math.abs(foodWobble) * 0.35, 0);
+    this.foodCargoGroup.rotation.set(0, 0, foodWobble);
+
+    const stride = Math.sin(rat.scurryPhase * 2.8) * 0.92;
     this.leftLeg.rotation.x = stride;
     this.rightLeg.rotation.x = -stride;
 
-    // Strained overhead arm grip
-    this.leftArm.rotation.set(-0.35 + foodWobble * 0.4, 0, 0.45);
-    this.rightArm.rotation.set(-0.35 - foodWobble * 0.4, 0, -0.45);
+    this.leftArm.rotation.set(-0.35 + foodWobble * 0.45, 0, 0.45);
+    this.rightArm.rotation.set(-0.35 - foodWobble * 0.45, 0, -0.45);
 
-    // 45 Hz frantic dragonfly wing fluttering
-    const wingFlap = Math.sin(this.animTime * 48) * 0.65;
-    this.leftForewing.rotation.y = wingFlap;
-    this.leftHindwing.rotation.y = wingFlap * 0.85;
-    this.rightForewing.rotation.y = -wingFlap;
-    this.rightHindwing.rotation.y = -wingFlap * 0.85;
+    this.whipTailGroup.rotation.y = Math.sin(this.animTime * 19) * 0.38;
+    this.whipTailGroup.rotation.x = Math.cos(this.animTime * 15) * 0.14;
   }
 
   public destroy(): void {
     this.starburst.destroy();
-    this.giantFryMesh.geometry.dispose();
-    this.giantTomatoMesh.geometry.dispose();
+    this.contactShadow.geometry.dispose();
+    (this.contactShadow.material as THREE.Material).dispose();
+    this.actorGroup.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.geometry?.dispose();
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach((m) => m.dispose());
+        } else {
+          mesh.material?.dispose();
+        }
+      }
+    });
   }
 }

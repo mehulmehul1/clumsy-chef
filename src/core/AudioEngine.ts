@@ -44,6 +44,11 @@ export class AudioEngine {
   private sizzleSrc: AudioBufferSourceNode | null = null;
   private sizzleFilter: BiquadFilterNode | null = null;
   private sizzleGain: GainNode | null = null;
+  private sizzleDuckGain: GainNode | null = null;
+  private sizzleDuckUntil = 0;
+
+  // Per-channel rate limiting (>= 35ms cooldown) to prevent rush-hour SFX muddying
+  private readonly channelLastPlayed = new Map<string, number>();
 
   // Continuous pressurized Fire Extinguisher foam spray loop
   private foamSrc: AudioBufferSourceNode | null = null;
@@ -172,9 +177,13 @@ export class AudioEngine {
         this.sfxGain = this.ctx.createGain();
         this.sfxGain.gain.value = 1.0;
 
+        this.sizzleDuckGain = this.ctx.createGain();
+        this.sizzleDuckGain.gain.value = 1.0;
+
         this.musicGain = this.ctx.createGain();
         this.musicGain.gain.value = this.musicEnabled ? 0.92 : 0;
 
+        this.sizzleDuckGain.connect(this.sfxGain);
         this.sfxGain.connect(this.masterGain);
         this.musicGain.connect(this.masterGain);
         this.masterGain.connect(compressor);
@@ -205,11 +214,88 @@ export class AudioEngine {
     return base * (1 + (Math.random() * 2 - 1) * spread);
   }
 
+  /**
+   * Per-channel rate limiter (>= 35ms cooldown) so rapid repeated bursts
+   * do not stack into harsh clipping during hectic rush moments.
+   */
+  private canTriggerChannel(channel: string, cooldownMs = 38): boolean {
+    if (!this.ctx) return true;
+    const now = this.ctx.currentTime;
+    const last = this.channelLastPlayed.get(channel);
+    const minIntervalSec = Math.max(35, cooldownMs) * 0.001;
+    if (last !== undefined && now >= last && now - last < minIntervalSec) {
+      return false;
+    }
+    this.channelLastPlayed.set(channel, now);
+    return true;
+  }
+
+  private getSoundCooldownMs(sound: SoundName): number {
+    switch (sound) {
+      case 'uiMove':
+        return 35;
+      case 'coin':
+      case 'slap':
+      case 'hitLight':
+      case 'laser':
+      case 'ding':
+        return 40;
+      case 'hitHeavy':
+      case 'dash':
+      case 'uiConfirm':
+        return 45;
+      case 'sizzle':
+      case 'countdown':
+      case 'explosion':
+        return 55;
+      case 'buzz':
+        return 60;
+      case 'airhorn':
+        return 70;
+      case 'victoryFanfare':
+        return 120;
+      default:
+        return 38;
+    }
+  }
+
+  /**
+   * Subtle dynamic ducking (-4 dB default) on the continuous grill sizzle loop
+   * whenever warning, fanfare, or service bell cues fire.
+   */
+  public duckGrillSizzle(durationSeconds = 0.45, attenuationDb = -4): void {
+    if (!this.ctx || !this.sizzleDuckGain || this.ctx.state !== 'running') return;
+    if (!this.sizzleSrc) return;
+    const now = this.ctx.currentTime;
+    const db = attenuationDb <= 0 ? attenuationDb : -attenuationDb;
+    const targetGain = Math.max(0.1, Math.min(1, Math.pow(10, db / 20)));
+    const holdUntil = Math.max(this.sizzleDuckUntil, now + Math.max(0.05, durationSeconds));
+    this.sizzleDuckUntil = holdUntil;
+
+    const g = this.sizzleDuckGain.gain;
+    g.cancelScheduledValues(now);
+    g.setTargetAtTime(targetGain, now, 0.012);
+    g.setTargetAtTime(1.0, holdUntil, 0.065);
+  }
+
+  private resetGrillSizzleDuck(): void {
+    this.sizzleDuckUntil = 0;
+    if (!this.ctx || !this.sizzleDuckGain) return;
+    try {
+      const now = this.ctx.currentTime;
+      this.sizzleDuckGain.gain.cancelScheduledValues(now);
+      this.sizzleDuckGain.gain.setTargetAtTime(1.0, now, 0.02);
+    } catch {
+      // ignore
+    }
+  }
+
   /** Immediately silence all continuous looping SFX (called on pause, shift end, map return, destroy) */
   public stopAllLoops(): void {
     this.stopChargeHum();
     this.stopGrillSizzle();
     this.stopFoamSpray();
+    this.resetGrillSizzleDuck();
   }
 
   // --- Continuous Grill Sizzle (scales with active grill items & shifts higher/crackly near burn!) ---
@@ -238,7 +324,7 @@ export class AudioEngine {
 
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(this.sfxGain);
+      gain.connect(this.sizzleDuckGain ?? this.sfxGain);
       src.start(now, Math.random() * 0.8);
 
       this.sizzleSrc = src;
@@ -423,6 +509,7 @@ export class AudioEngine {
     if (this.muted) return;
     if (!this.ctx || !this.sfxGain) this.unlock();
     if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    if (!this.canTriggerChannel('chop', 38)) return;
     const ctx = this.ctx;
     const out = this.sfxGain;
     const now = ctx.currentTime;
@@ -466,6 +553,7 @@ export class AudioEngine {
     if (this.muted) return;
     if (!this.ctx || !this.sfxGain) this.unlock();
     if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    if (!this.canTriggerChannel('plop', 35)) return;
     const ctx = this.ctx;
     const out = this.sfxGain;
     const now = ctx.currentTime;
@@ -495,6 +583,7 @@ export class AudioEngine {
     if (this.muted) return;
     if (!this.ctx || !this.sfxGain) this.unlock();
     if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    if (!this.canTriggerChannel('catch', 40)) return;
     const ctx = this.ctx;
     const out = this.sfxGain;
     const now = ctx.currentTime;
@@ -536,9 +625,12 @@ export class AudioEngine {
     if (this.muted) return;
     if (!this.ctx || !this.sfxGain) this.unlock();
     if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    if (!this.canTriggerChannel('serveChing', 45)) return;
     const ctx = this.ctx;
     const out = this.sfxGain;
     const now = ctx.currentTime;
+
+    this.duckGrillSizzle(isBig ? 0.62 : 0.48, -4);
 
     // 1. Brass service bell ding
     this.play('ding', isBig ? 1.08 : 1.0);
@@ -567,12 +659,14 @@ export class AudioEngine {
     if (this.muted) return;
     if (!this.ctx || !this.sfxGain) this.unlock();
     if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    if (!this.canTriggerChannel('ratSqueak', 55)) return;
     const ctx = this.ctx;
     const out = this.sfxGain;
     const now = ctx.currentTime;
 
     for (let i = 0; i < 2; i++) {
       const t = now + i * 0.095;
+      this.triggerNoiseBurst(t, 0.022, 3800 + i * 400, 'bandpass', 0.07, 2.4);
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -594,6 +688,7 @@ export class AudioEngine {
     if (this.muted) return;
     if (!this.ctx || !this.sfxGain) this.unlock();
     if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    if (!this.canTriggerChannel('bonk', 40)) return;
     const ctx = this.ctx;
     const out = this.sfxGain;
     const now = ctx.currentTime;
@@ -619,16 +714,22 @@ export class AudioEngine {
     if (this.muted) return;
     if (!this.ctx || !this.sfxGain) this.unlock();
     if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    if (!this.canTriggerChannel('burnBeep', 65)) return;
     const ctx = this.ctx;
     const out = this.sfxGain;
     const now = ctx.currentTime;
+
+    this.duckGrillSizzle(0.24, -4);
+
+    // Crisp piezo click transient so burn telegraphs cut cleanly through kitchen sizzle
+    this.triggerNoiseBurst(now, 0.018, 3600, 'highpass', 0.08);
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(860 + urgency * 240, now);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.11, now + 0.008);
+    gain.gain.linearRampToValueAtTime(0.115, now + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
     osc.connect(gain);
     gain.connect(out);
@@ -642,6 +743,7 @@ export class AudioEngine {
       this.unlock();
     }
     if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    if (!this.canTriggerChannel(sound, this.getSoundCooldownMs(sound))) return;
 
     const ctx = this.ctx;
     const out = this.sfxGain;
@@ -650,6 +752,7 @@ export class AudioEngine {
     switch (sound) {
       case 'uiMove': {
         const p = this.pitchJitter(pitchScale, 0.04);
+        this.triggerNoiseBurst(now, 0.018, 3400 * p, 'bandpass', 0.055, 2.2);
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'triangle';
@@ -665,6 +768,8 @@ export class AudioEngine {
       }
 
       case 'uiConfirm': {
+        this.duckGrillSizzle(0.32, -4);
+        this.triggerNoiseBurst(now, 0.024, 4200 * pitchScale, 'highpass', 0.07);
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((freq, idx) => {
           const t = now + idx * 0.045;
@@ -727,6 +832,7 @@ export class AudioEngine {
       }
 
       case 'explosion': {
+        this.duckGrillSizzle(0.48, -4);
         const p = this.pitchJitter(pitchScale, 0.08);
         const sub = ctx.createOscillator();
         const subGain = ctx.createGain();
@@ -795,6 +901,7 @@ export class AudioEngine {
 
       case 'laser': {
         const p = this.pitchJitter(pitchScale, 0.08);
+        this.triggerNoiseBurst(now, 0.032, 3200 * p, 'bandpass', 0.16, 2.5);
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sawtooth';
@@ -818,26 +925,43 @@ export class AudioEngine {
       }
 
       case 'coin': {
+        // Layered metallic coin chime (filtered triangle body + shimmer partial + crisp strike transient)
         const p = this.pitchJitter(pitchScale, 0.04);
+        this.triggerNoiseBurst(now, 0.02, 5200 * p, 'highpass', 0.09);
+
         const osc = ctx.createOscillator();
+        const overtone = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
         const gain = ctx.createGain();
-        osc.type = 'square';
+        const oGain = ctx.createGain();
+
+        osc.type = 'triangle';
+        overtone.type = 'sine';
         osc.frequency.setValueAtTime(987.77 * p, now);
         osc.frequency.setValueAtTime(1318.51 * p, now + 0.065);
+        overtone.frequency.setValueAtTime(1975.53 * p, now);
+        overtone.frequency.setValueAtTime(2637.02 * p, now + 0.065);
 
-        const filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.frequency.value = 4200;
+        filter.frequency.value = 5400;
 
-        gain.gain.setValueAtTime(0.16, now);
-        gain.gain.setValueAtTime(0.16, now + 0.065);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.19, now + 0.006);
+        gain.gain.setValueAtTime(0.18, now + 0.065);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
 
+        oGain.gain.setValueAtTime(0.08, now);
+        oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
         osc.connect(filter);
+        overtone.connect(oGain);
+        oGain.connect(filter);
         filter.connect(gain);
         gain.connect(out);
         osc.start(now);
+        overtone.start(now);
         osc.stop(now + 0.32);
+        overtone.stop(now + 0.26);
         break;
       }
 
@@ -882,7 +1006,10 @@ export class AudioEngine {
       }
 
       case 'ding': {
+        this.duckGrillSizzle(0.45, -4);
         const p = this.pitchJitter(pitchScale, 0.02);
+        // Subtle brass mallet tap transient
+        this.triggerNoiseBurst(now, 0.018, 4800 * p, 'highpass', 0.085);
         const partials = [
           { ratio: 1, amp: 0.24, decay: 0.72 },
           { ratio: 2.02, amp: 0.12, decay: 0.48 },
@@ -893,7 +1020,8 @@ export class AudioEngine {
           const gain = ctx.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(1480 * part.ratio * p, now);
-          gain.gain.setValueAtTime(part.amp, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(part.amp, now + 0.003);
           gain.gain.exponentialRampToValueAtTime(0.0008, now + part.decay);
           osc.connect(gain);
           gain.connect(out);
@@ -904,6 +1032,9 @@ export class AudioEngine {
       }
 
       case 'buzz': {
+        this.duckGrillSizzle(0.36, -4);
+        // Short filtered rasp transient on error buzzer attack
+        this.triggerNoiseBurst(now, 0.055, 780 * pitchScale, 'bandpass', 0.15, 2.0);
         const freqs = [110, 117];
         freqs.forEach((f) => {
           const osc = ctx.createOscillator();
@@ -913,7 +1044,8 @@ export class AudioEngine {
           osc.frequency.setValueAtTime(f * pitchScale, now);
           filter.type = 'lowpass';
           filter.frequency.value = 680;
-          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.18, now + 0.01);
           gain.gain.setValueAtTime(0.18, now + 0.24);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
           osc.connect(filter);
@@ -926,7 +1058,10 @@ export class AudioEngine {
       }
 
       case 'airhorn': {
+        this.duckGrillSizzle(0.55, -4);
         const p = this.pitchJitter(pitchScale, 0.03);
+        // Pressurized air-blast transient at horn onset
+        this.triggerNoiseBurst(now, 0.085, 1950 * p, 'bandpass', 0.2, 1.5);
         const freqs = [392, 493.88, 587.33, 783.99];
         freqs.forEach((f, i) => {
           const osc = ctx.createOscillator();
@@ -958,7 +1093,9 @@ export class AudioEngine {
 
       case 'countdown': {
         const isGo = pitchScale > 1.3;
+        this.duckGrillSizzle(isGo ? 0.38 : 0.2, -4);
         const baseFreq = isGo ? 880 : 440 * pitchScale;
+        this.triggerNoiseBurst(now, 0.022, isGo ? 3200 : 2100, 'bandpass', isGo ? 0.14 : 0.08, 2.2);
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = isGo ? 'triangle' : 'sine';
@@ -966,7 +1103,8 @@ export class AudioEngine {
         if (isGo) {
           osc.frequency.setValueAtTime(1174.66, now + 0.08);
         }
-        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.24, now + 0.006);
         gain.gain.exponentialRampToValueAtTime(0.001, now + (isGo ? 0.36 : 0.16));
         osc.connect(gain);
         gain.connect(out);
@@ -976,14 +1114,23 @@ export class AudioEngine {
       }
 
       case 'victoryFanfare': {
+        this.duckGrillSizzle(0.92, -4);
         const melody = [
           { freq: 523.25, t: 0, dur: 0.12 },
           { freq: 659.25, t: 0.11, dur: 0.12 },
           { freq: 783.99, t: 0.22, dur: 0.14 },
           { freq: 1046.5, t: 0.35, dur: 0.55 },
         ];
-        melody.forEach((n) => {
+        melody.forEach((n, idx) => {
           const start = now + n.t;
+          this.triggerNoiseBurst(
+            start,
+            idx === melody.length - 1 ? 0.055 : 0.025,
+            2400 + idx * 450,
+            'bandpass',
+            idx === melody.length - 1 ? 0.14 : 0.09,
+            1.8
+          );
           const osc = ctx.createOscillator();
           const sub = ctx.createOscillator();
           const gain = ctx.createGain();
@@ -1017,6 +1164,7 @@ export class AudioEngine {
   public playFoam(): void {
     if (this.muted) return;
     if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running' || !this.noiseBuffer) return;
+    if (!this.canTriggerChannel('foam', 45)) return;
     const now = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
@@ -1180,7 +1328,8 @@ export class AudioEngine {
     duration: number,
     freq: number,
     filterType: BiquadFilterType,
-    volume: number
+    volume: number,
+    q = 1.6
   ): void {
     if (!this.ctx || !this.sfxGain || !this.noiseBuffer) return;
     const src = this.ctx.createBufferSource();
@@ -1190,11 +1339,16 @@ export class AudioEngine {
     filter.type = filterType;
     filter.frequency.value = freq;
     if (filterType === 'bandpass') {
-      filter.Q.value = 1.6;
+      filter.Q.value = q;
     }
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(volume, startTime);
+    if (duration >= 0.025) {
+      gain.gain.setValueAtTime(0.001, startTime);
+      gain.gain.linearRampToValueAtTime(volume, startTime + 0.003);
+    } else {
+      gain.gain.setValueAtTime(volume, startTime);
+    }
     gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
 
     src.connect(filter);

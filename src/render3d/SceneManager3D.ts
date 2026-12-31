@@ -1,16 +1,17 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { KitchenSetBuilder } from './KitchenSetBuilder';
 import { FoodMeshFactory } from './FoodMeshFactory';
+import { clearFoodFaceCache } from './FoodFaceShader';
 import { RatChefRig } from './RatChefRig';
 import { LilliputThief } from './LilliputThief';
 import { Vfx3DManager } from './Vfx3D';
+import { LightingController } from './LightingController';
+import { IconAtlas3D, type IconAtlasKey } from './IconAtlas3D';
 import {
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
   TOON_PALETTE,
-  toWorldX,
-  toWorldY,
-  toWorldZ,
+  WORLD_SCALE,
   type KitchenVisualState,
   type RenderExtinguisherPayload,
   type RenderHandPayload,
@@ -22,16 +23,12 @@ import {
 
 export class SceneManager3D {
   public readonly canvas: HTMLCanvasElement;
-  public readonly renderer: THREE.WebGLRenderer;
+  public readonly renderer: THREE.WebGPURenderer;
   public readonly scene: THREE.Scene;
-  public readonly camera: THREE.OrthographicCamera;
+  public readonly camera: THREE.PerspectiveCamera;
 
-  // Lighting rig
-  private readonly sunLight: THREE.DirectionalLight;
-  private readonly hemiLight: THREE.HemisphereLight;
-  private readonly grillLight: THREE.PointLight;
-  private readonly fireLight: THREE.PointLight;
-  private readonly ambientRimLight: THREE.DirectionalLight;
+  // Lighting controller (1-Shadow-Light Ghibli Slash + TSL Mood Uniforms)
+  public readonly lighting: LightingController;
 
   // Scene sub-systems
   public readonly kitchenSet: KitchenSetBuilder;
@@ -39,6 +36,7 @@ export class SceneManager3D {
   public readonly ratChefRig: RatChefRig;
   public readonly lilliputThief: LilliputThief;
   public readonly vfx: Vfx3DManager;
+  public readonly iconAtlas = new IconAtlas3D();
 
   // Unified single-canvas 2D HUD orthographic overlay pass
   private readonly hudScene: THREE.Scene;
@@ -49,37 +47,37 @@ export class SceneManager3D {
   private readonly hudQuad: THREE.Mesh;
 
   private isDisposed = false;
+  private isReady = false;
+  private mobileZoomOut = false;
+  private readonly baseCamEye = new THREE.Vector3(0, 20.847, 6.524);
+  private readonly baseCamTarget = new THREE.Vector3(0, 0, 0.15);
+  private readonly _projVec = new THREE.Vector3();
+  private readonly _rayOrigin = new THREE.Vector3();
+  private readonly _rayDir = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
 
-    // Renderer setup with clean colors & soft shadows
-    this.renderer = new THREE.WebGLRenderer({
+    // WebGPU Renderer with automatic zero-config WebGL2 fallback
+    this.renderer = new THREE.WebGPURenderer({
       canvas,
       antialias: true,
       alpha: false,
-      powerPreference: 'high-performance',
-      preserveDrawingBuffer: false,
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
+    this.renderer.setPixelRatio(1);
     this.renderer.setSize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight, false);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#1B100C');
 
-    // 1:1 Axonometric Orthographic Camera: zero screen cutoff, crystal-sharp 1920x1080 kitchen framing
-    const aspect = LOGICAL_WIDTH / LOGICAL_HEIGHT;
-    const frustumWidth = 20.4;
-    const frustumHeight = frustumWidth / aspect;
-    const halfW = frustumWidth * 0.5;
-    const halfH = frustumHeight * 0.5;
-    this.camera = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 100);
-    this.camera.position.set(0, 14.0, 7.6);
-    this.camera.lookAt(0, 0, 0.2);
+    // Mathematically verified Ghibli perspective camera (Blueprint §1)
+    this.camera = new THREE.PerspectiveCamera(29, LOGICAL_WIDTH / LOGICAL_HEIGHT, 0.5, 60);
+    this.camera.position.copy(this.baseCamEye);
+    this.camera.lookAt(this.baseCamTarget);
+    this.camera.updateMatrixWorld(true);
 
     // Initialize unified single-canvas 2D HUD overlay
     this.hudCanvas = document.createElement('canvas');
@@ -92,66 +90,30 @@ export class SceneManager3D {
     this.hudCtx = hudContext;
 
     this.hudTexture = new THREE.CanvasTexture(this.hudCanvas);
+    this.hudTexture.colorSpace = THREE.SRGBColorSpace;
     this.hudTexture.minFilter = THREE.LinearFilter;
     this.hudTexture.magFilter = THREE.LinearFilter;
     this.hudTexture.generateMipmaps = false;
 
     this.hudScene = new THREE.Scene();
-    // Top = LOGICAL_HEIGHT (1080), Bottom = 0 correctly maps top vertices (Y=1080, V=1) to top of screen (NDC +1)
     this.hudCamera = new THREE.OrthographicCamera(0, LOGICAL_WIDTH, LOGICAL_HEIGHT, 0, -10, 10);
     this.hudCamera.position.z = 5;
 
     const hudGeo = new THREE.PlaneGeometry(LOGICAL_WIDTH, LOGICAL_HEIGHT);
-    const hudMat = new THREE.MeshBasicMaterial({
+    const hudMat = new THREE.MeshBasicNodeMaterial({
       map: this.hudTexture,
       transparent: true,
       side: THREE.DoubleSide,
       depthTest: false,
       depthWrite: false,
+      toneMapped: false,
     });
     this.hudQuad = new THREE.Mesh(hudGeo, hudMat);
     this.hudQuad.position.set(LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT * 0.5, 0);
-    this.hudQuad.scale.set(1, 1, 1); // Right-side up!
     this.hudScene.add(this.hudQuad);
 
-    // Key Bistro Sunlight (warm golden-hour overhead key)
-    this.sunLight = new THREE.DirectionalLight(new THREE.Color(TOON_PALETTE.sunColor), 1.6);
-    this.sunLight.position.set(3.5, 14, -3.8);
-    this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.width = 2048;
-    this.sunLight.shadow.mapSize.height = 2048;
-    this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 28;
-    this.sunLight.shadow.camera.left = -11;
-    this.sunLight.shadow.camera.right = 11;
-    this.sunLight.shadow.camera.top = 7;
-    this.sunLight.shadow.camera.bottom = -7;
-    this.sunLight.shadow.bias = -0.0004;
-    this.sunLight.shadow.radius = 2.4;
-    this.scene.add(this.sunLight);
-
-    // Warm peach sky & rich terracotta bounce fill
-    this.hemiLight = new THREE.HemisphereLight(
-      new THREE.Color(TOON_PALETTE.skyAmbient),
-      new THREE.Color(TOON_PALETTE.groundAmbient),
-      0.85
-    );
-    this.scene.add(this.hemiLight);
-
-    // Subtle counter-facing rim light from front-low
-    this.ambientRimLight = new THREE.DirectionalLight(new THREE.Color(TOON_PALETTE.rimHighlight), 0.45);
-    this.ambientRimLight.position.set(-4, 6, 8);
-    this.scene.add(this.ambientRimLight);
-
-    // Sizzling Grill Heat Point Light
-    this.grillLight = new THREE.PointLight(new THREE.Color(TOON_PALETTE.grillGlow), 0, 8, 1.8);
-    this.grillLight.position.set(toWorldX(757), 0.6, toWorldZ(332));
-    this.scene.add(this.grillLight);
-
-    // Grease Fire Emergency Point Light
-    this.fireLight = new THREE.PointLight(new THREE.Color('#FF1C00'), 0, 12, 1.5);
-    this.fireLight.position.set(toWorldX(757), 1.2, toWorldZ(332));
-    this.scene.add(this.fireLight);
+    // 1-Shadow-Light Ghibli Lighting & Global TSL Mood Uniforms
+    this.lighting = new LightingController(this.scene);
 
     // Kitchen Environment & Stations
     this.kitchenSet = new KitchenSetBuilder();
@@ -165,17 +127,45 @@ export class SceneManager3D {
     this.ratChefRig = new RatChefRig();
     this.scene.add(this.ratChefRig.group);
 
-    // Lilliputian Thief Hazard
+    // Bandit Street Rat Hazard
     this.lilliputThief = new LilliputThief();
     this.scene.add(this.lilliputThief.group);
 
-    // 3D VFX Particle Systems (Foam, Grease, Steam, Starbursts, Confetti)
+    // 3D VFX Particle Systems (Foam, Grease, Steam, Sizzle Rings, Starbursts, Confetti)
     this.vfx = new Vfx3DManager();
     this.scene.add(this.vfx.group);
+
+    void this.initAsync();
+  }
+
+  private async initAsync(): Promise<void> {
+    try {
+      await this.renderer.init();
+      if (this.isDisposed) return;
+
+      this.handleResize(
+        this.canvas.clientWidth || window.innerWidth || LOGICAL_WIDTH,
+        this.canvas.clientHeight || window.innerHeight || LOGICAL_HEIGHT
+      );
+      await this.renderer.compileAsync(this.scene, this.camera);
+      await this.renderer.compileAsync(this.hudScene, this.hudCamera);
+
+      if (!this.isDisposed) {
+        this.isReady = true;
+        // Bake 3D-rendered HUD icon atlas asynchronously without blocking first frame
+        setTimeout(() => {
+          if (!this.isDisposed) {
+            void this.iconAtlas.bake(this.renderer, this.foodFactory);
+          }
+        }, 40);
+      }
+    } catch (err) {
+      console.error('[SceneManager3D] WebGPURenderer init failed:', err);
+    }
   }
 
   public handleResize(viewportW: number, viewportH: number): void {
-    if (this.isDisposed) return;
+    if (this.isDisposed || viewportW <= 0 || viewportH <= 0) return;
     const targetAspect = LOGICAL_WIDTH / LOGICAL_HEIGHT;
     const viewportAspect = viewportW / Math.max(1, viewportH);
 
@@ -189,45 +179,41 @@ export class SceneManager3D {
       cssH = Math.round(viewportW / targetAspect);
     }
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+    const isWebGPU = Boolean((this.renderer.backend as { isWebGPUBackend?: boolean } | undefined)?.isWebGPUBackend);
+    const maxDpr = 1.5;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     this.renderer.setSize(Math.round(cssW * dpr), Math.round(cssH * dpr), false);
-    const frustumWidth = 20.4;
-    const frustumHeight = frustumWidth / targetAspect;
-    this.camera.left = -frustumWidth * 0.5;
-    this.camera.right = frustumWidth * 0.5;
-    this.camera.top = frustumHeight * 0.5;
-    this.camera.bottom = -frustumHeight * 0.5;
+    this.camera.aspect = targetAspect;
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld(true);
+  }
+
+  /**
+   * Pulls the camera back +6% along its exact sightline on mobile/touch viewports
+   * so corner virtual controls sit in clear outer margins without shrinking the counter.
+   */
+  public setMobileZoomOut(enabled: boolean): void {
+    if (this.mobileZoomOut === enabled || this.isDisposed) return;
+    this.mobileZoomOut = enabled;
+    const scale = enabled ? 1.06 : 1.0;
+    this.camera.position
+      .copy(this.baseCamEye)
+      .sub(this.baseCamTarget)
+      .multiplyScalar(scale)
+      .add(this.baseCamTarget);
+    this.camera.lookAt(this.baseCamTarget);
+    this.camera.updateMatrixWorld(true);
   }
 
   public updateLights(dt: number, state: KitchenVisualState): void {
-    // 1. Grill glow pulsing
-    if (this.grillLight) {
-      const targetIntensity = (state.fireLevel > 0 ? 0.8 : 0.45) + Math.sin(performance.now() * 0.009) * 0.12;
-      this.grillLight.intensity = THREE.MathUtils.lerp(this.grillLight.intensity, targetIntensity, dt * 8);
-    }
+    this.lighting.update(dt, state, performance.now() * 0.001);
 
-    // 2. Grease fire emergency flicker
-    if (this.fireLight) {
-      if (state.fireLevel > 0) {
-        const flicker = Math.sin(performance.now() * 0.025) * 0.6 + Math.cos(performance.now() * 0.041) * 0.4;
-        this.fireLight.intensity = state.fireLevel * (2.8 + flicker);
-      } else {
-        this.fireLight.intensity = THREE.MathUtils.lerp(this.fireLight.intensity, 0, dt * 10);
-      }
-    }
-
-    // 3. Environmental mood shifts (High-Five Zen vs Fever mode)
-    if (state.zenTimer > 0) {
-      this.hemiLight.color.lerp(new THREE.Color('#D8F3DC'), dt * 4); // Cool emerald zen wash
-      this.renderer.toneMappingExposure = THREE.MathUtils.lerp(this.renderer.toneMappingExposure, 1.22, dt * 4);
-    } else if (state.feverActive) {
-      this.hemiLight.color.lerp(new THREE.Color('#FFF3B0'), dt * 4); // Golden fever glow
-      this.renderer.toneMappingExposure = THREE.MathUtils.lerp(this.renderer.toneMappingExposure, 1.18, dt * 4);
-    } else {
-      this.hemiLight.color.lerp(new THREE.Color(TOON_PALETTE.skyAmbient), dt * 4);
-      this.renderer.toneMappingExposure = THREE.MathUtils.lerp(this.renderer.toneMappingExposure, 1.08, dt * 4);
-    }
+    const targetExposure = state.zenTimer > 0 ? 1.18 : state.feverActive ? 1.15 : 1.08;
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(
+      this.renderer.toneMappingExposure,
+      targetExposure,
+      Math.min(1, dt * 4)
+    );
   }
 
   public updateScene(
@@ -242,14 +228,60 @@ export class SceneManager3D {
   ): void {
     if (this.isDisposed) return;
 
-    this.updateLights(dt, state);
+    const safeDt = Math.min(Math.max(0, dt), 1 / 30);
+    this.updateLights(safeDt, state);
+    const scaledDt = safeDt * this.lighting.animationSpeedScale;
 
-    // Delegate updates to connected sub-systems
-    this.kitchenSet?.update?.(dt, state);
-    this.ratChefRig?.update?.(dt, state, hands, items);
-    this.foodFactory?.update?.(dt, state, items, plates, bottles, extinguisher);
-    this.lilliputThief?.update?.(dt, rat);
-    this.vfx?.update?.(dt, state);
+    // Delegate updates to connected sub-systems (update RatChefRig first so paw gripSockets are fresh!)
+    this.kitchenSet?.update?.(scaledDt, state);
+    this.ratChefRig?.update?.(scaledDt, state, hands, items, plates, bottles, extinguisher);
+    this.foodFactory?.update?.(scaledDt, state, items, plates, bottles, extinguisher, this.ratChefRig, hands);
+    this.lilliputThief?.update?.(scaledDt, rat);
+    this.vfx?.update?.(scaledDt, state);
+  }
+
+  /**
+   * Projects 3D world coordinates onto exact 2D logical screen coordinates (0..1920, 0..1080).
+   */
+  public projectToScreen(worldX: number, worldY: number, worldZ: number): { x: number; y: number } {
+    this._projVec.set(worldX, worldY, worldZ).project(this.camera);
+    return {
+      x: (this._projVec.x * 0.5 + 0.5) * LOGICAL_WIDTH,
+      y: (-this._projVec.y * 0.5 + 0.5) * LOGICAL_HEIGHT,
+    };
+  }
+
+  /**
+   * Unprojects a 2D logical screen pointer (0..1920, 0..1080) onto a horizontal 3D plane at `planeY`,
+   * returning exact 2D logical kitchen coordinates `(x, y)` through perspective camera rays.
+   */
+  public screenToCounterLogical(screenX: number, screenY: number, planeY = 0.22): { x: number; y: number } {
+    const ndcX = (screenX / LOGICAL_WIDTH) * 2 - 1;
+    const ndcY = -(screenY / LOGICAL_HEIGHT) * 2 + 1;
+    this._rayOrigin.copy(this.camera.position);
+    this._projVec.set(ndcX, ndcY, 0.5).unproject(this.camera);
+    this._rayDir.copy(this._projVec).sub(this._rayOrigin).normalize();
+    const denom = Math.abs(this._rayDir.y) > 1e-5 ? this._rayDir.y : -1;
+    const t = (planeY - this._rayOrigin.y) / denom;
+    const worldX = this._rayOrigin.x + t * this._rayDir.x;
+    const worldZ = this._rayOrigin.z + t * this._rayDir.z;
+    return {
+      x: worldX / WORLD_SCALE + 960,
+      y: worldZ / WORLD_SCALE + 540,
+    };
+  }
+
+  /**
+   * Draws a pre-baked 3D asset icon sprite onto the HUD canvas if the atlas is ready.
+   */
+  public drawUiIcon3D(
+    ctx: CanvasRenderingContext2D,
+    key: IconAtlasKey,
+    cx: number,
+    cy: number,
+    size: number
+  ): boolean {
+    return this.iconAtlas.drawIcon(ctx, key, cx, cy, size);
   }
 
   /**
@@ -261,7 +293,7 @@ export class SceneManager3D {
   }
 
   public render(): void {
-    if (this.isDisposed) return;
+    if (this.isDisposed || !this.isReady) return;
     this.hudTexture.needsUpdate = true;
 
     // Render 3D kitchen scene followed by 2D HUD pass in the same framebuffer
@@ -274,11 +306,14 @@ export class SceneManager3D {
 
   public destroy(): void {
     this.isDisposed = true;
+    this.isReady = false;
     this.kitchenSet?.destroy?.();
     this.foodFactory?.destroy?.();
     this.ratChefRig?.destroy?.();
     this.lilliputThief?.destroy?.();
     this.vfx?.destroy?.();
+    this.lighting?.dispose?.();
+    clearFoodFaceCache();
 
     this.hudTexture.dispose();
     this.hudQuad.geometry.dispose();

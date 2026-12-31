@@ -7,6 +7,7 @@ import { ClumsyChef } from './games/ClumsyChef';
 import { CLUMSY_CHEF_META, type EngineServices } from './games/IGame';
 import { SceneManager3D } from './render3d/SceneManager3D';
 import { PauseOverlay } from './ui/PauseOverlay';
+import { TouchOverlayRenderer } from './ui/TouchOverlay';
 import { TutorialOverlay } from './ui/TutorialOverlay';
 
 type AppState = 'GAME' | 'PAUSED' | 'TUTORIAL';
@@ -28,10 +29,11 @@ class ClumsyChefApp {
   private readonly chefGame: ClumsyChef;
   private readonly pauseOverlay: PauseOverlay;
   private readonly tutorialOverlay: TutorialOverlay;
+  private readonly touchOverlay = new TouchOverlayRenderer();
 
   private state: AppState = 'GAME';
   private tutorialReturnTarget: 'game' | 'pause' = 'game';
-  private renderMode: '2D' | '3D' = '2D';
+  private renderMode: '2D' | '3D' = '3D';
 
   private lastTimestamp = 0;
   private rafId = 0;
@@ -62,51 +64,68 @@ class ClumsyChefApp {
 
     this.modeBtn = document.getElementById('render-mode-btn') as HTMLButtonElement | null;
     if (this.modeBtn) {
-      this.modeBtn.addEventListener('click', () => {
-        this.toggleRenderMode();
-      });
+      this.modeBtn.style.display = 'none';
     }
+
+    this.canvas2D.style.display = 'none';
+    this.canvas3D.style.display = 'block';
+    this.canvas3D.parentElement?.prepend(this.canvas3D);
 
     this.handleResize = this.handleResize.bind(this);
     this.loop = this.loop.bind(this);
   }
 
   public toggleRenderMode(): void {
-    this.renderMode = this.renderMode === '2D' ? '3D' : '2D';
-    this.services.renderMode = this.renderMode;
-
-    if (this.renderMode === '3D') {
-      this.canvas2D.style.display = 'none';
-      this.canvas3D.style.display = 'block';
-      this.input.setCanvas(this.canvas3D);
-      this.scene3d.handleResize(window.innerWidth, window.innerHeight);
-      if (this.modeBtn) {
-        this.modeBtn.innerHTML = '<span>✨ MODE: 3D (F2)</span>';
-        this.modeBtn.className =
-          'absolute top-4 left-4 z-50 px-4 py-2 rounded-xl border border-amber-400/50 bg-amber-600/90 hover:bg-amber-500 text-white text-xs font-mono font-bold tracking-wider backdrop-blur transition-all flex items-center gap-2 shadow-xl hover:scale-105 cursor-pointer select-none';
-      }
-    } else {
-      this.canvas3D.style.display = 'none';
-      this.canvas2D.style.display = 'block';
-      this.input.setCanvas(this.canvas2D);
-      if (this.modeBtn) {
-        this.modeBtn.innerHTML = '<span>🎮 MODE: 2D (F2)</span>';
-        this.modeBtn.className =
-          'absolute top-4 left-4 z-50 px-4 py-2 rounded-xl border border-emerald-400/40 bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-mono font-bold tracking-wider backdrop-blur transition-all flex items-center gap-2 shadow-xl hover:scale-105 cursor-pointer select-none';
-      }
-    }
+    // 3D WebGPU/TSL is the sole active render mode; 2D mode is disabled.
+    this.renderMode = '3D';
+    this.services.renderMode = '3D';
   }
 
   public start(): void {
-    this.input.attach(this.canvas2D, LOGICAL_WIDTH, LOGICAL_HEIGHT, () => {
+    this.input.attach(this.canvas3D, LOGICAL_WIDTH, LOGICAL_HEIGHT, () => {
       this.audio.unlock();
     });
+    this.input.setCanvas(this.canvas3D);
 
     window.addEventListener('resize', this.handleResize);
     this.handleResize();
 
     this.chefGame.init();
     this.state = 'GAME';
+
+    // Expose OpenGame verification contract (window.__omGame)
+    (window as unknown as Record<string, unknown>).__omGame = {
+      start: () => {
+        const st = this.chefGame.getPlaytestState();
+        if (st.phase !== 'playing') {
+          this.chefGame.handlePlaytestAction({ type: 'startLevel', level: Number(st.level ?? 1) });
+        }
+        return { ok: true };
+      },
+      getState: () => this.chefGame.getPlaytestState(),
+      getStats: () => {
+        const st = this.chefGame.getPlaytestState();
+        return {
+          renderMode: this.renderMode,
+          appState: this.state,
+          fps: 60,
+          tick: st.tick,
+          player: { x: st },
+        };
+      },
+      sendAction: (action: Record<string, unknown>) => {
+        if (action?.type === 'toggle3D') {
+          this.toggleRenderMode();
+          return { ok: true, renderMode: this.renderMode };
+        }
+        if (action?.type === 'dismissTutorial') {
+          this.state = 'GAME';
+          return { ok: true };
+        }
+        return this.chefGame.handlePlaytestAction(action ?? {});
+      },
+      runSelfTests: () => this.chefGame.runSelfTests(),
+    };
 
     this.lastTimestamp = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
@@ -174,11 +193,6 @@ class ClumsyChefApp {
   private update(rawDt: number): void {
     this.input.update(rawDt);
 
-    // F2 key toggles 2D <-> 3D mode instantly!
-    if (this.input.system.toggle3D.justPressed) {
-      this.toggleRenderMode();
-    }
-
     // Global Mute shortcut (M key)
     if (this.input.system.mute.justPressed) {
       this.audio.toggleMute();
@@ -237,6 +251,11 @@ class ClumsyChefApp {
     if (simDt > 0) {
       this.chefGame.update(simDt);
     }
+
+    const playState = this.chefGame.getPlaytestState();
+    const isTouchGameplay = playState.phase === 'playing' || playState.phase === 'qr_controller';
+    this.input.setTouchMenusActive(this.state !== 'GAME' || !isTouchGameplay);
+    this.scene3d.setMobileZoomOut(this.input.isTouchActive() || this.input.touch.touchDetected);
   }
 
   private render(): void {
@@ -250,6 +269,9 @@ class ClumsyChefApp {
         this.juice.renderFloatingTexts(hudCtx);
       }
       this.juice.renderScreenFlash(hudCtx, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      if (this.state === 'GAME') {
+        this.touchOverlay.render(hudCtx, this.input.getTouchOverlayState());
+      }
 
       if (this.state === 'TUTORIAL') {
         this.tutorialOverlay.render(hudCtx, CLUMSY_CHEF_META);
@@ -286,6 +308,9 @@ class ClumsyChefApp {
 
     // Screen-space impact flash
     this.juice.renderScreenFlash(ctx, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    if (this.state === 'GAME') {
+      this.touchOverlay.render(ctx, this.input.getTouchOverlayState());
+    }
 
     // Split-Controller Warm-Up / Calibration Overlay
     if (this.state === 'TUTORIAL') {

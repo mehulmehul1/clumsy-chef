@@ -16,6 +16,12 @@ interface PauseOption {
   accent: string;
 }
 
+interface StationTile {
+  title: string;
+  desc: string;
+  accent: string;
+}
+
 const OPTIONS: readonly PauseOption[] = [
   { action: 'resume', label: 'RESUME KITCHEN', accent: PALETTE.emerald },
   { action: 'tutorial', label: 'CONTROLS & R-STICK CALIBRATION', accent: PALETTE.p1 },
@@ -29,10 +35,14 @@ export class PauseOverlay {
   private openAnim = 0;
   private draggingVolume = false;
 
-  // Layout geometry (logical 1920x1080)
-  private readonly modal = { x: 240, y: 112, w: 1440, h: 856 };
-  private readonly volSlider = { x: 320, y: 318, w: 500, h: 28 };
-  private readonly musicBtn = { x: 320, y: 376, w: 500, h: 52 };
+  // Shared responsive centered layout geometry (logical 1920x1080)
+  private readonly modal = { x: 200, y: 84, w: 1520, h: 912 };
+  private readonly volSlider = { x: 264, y: 284, w: 500, h: 28 };
+  private readonly musicBtn = { x: 264, y: 334, w: 500, h: 50 };
+  private readonly actionBtns = { x: 264, startY: 410, w: 500, h: 56, gap: 14 };
+  private readonly shortcutBox = { x: 264, y: 690, w: 500, h: 102 };
+  private readonly diagPanel = { x: 796, y: 234, w: 860, h: 558 };
+  private readonly guideStrip = { x: 264, y: 810, w: 1392, h: 92 };
 
   constructor(services: EngineServices) {
     this.services = services;
@@ -65,7 +75,7 @@ export class PauseOverlay {
       audio.play('uiMove', 0.95);
     }
 
-    // Left/Right stick adjusts volume smoothly when paused!
+    // Left/Right stick adjusts volume smoothly when paused
     if (input.system.navLeft) {
       audio.setVolume(audio.masterVolume - 0.1);
       audio.play('uiMove', 0.92);
@@ -114,12 +124,9 @@ export class PauseOverlay {
       }
 
       // Action buttons (left column below audio controls)
-      const btnX = 320;
-      const btnW = 500;
-      const btnH = 62;
-      const btnStartY = 472;
+      const { x: btnX, startY: btnStartY, w: btnW, h: btnH, gap: btnGap } = this.actionBtns;
       for (let i = 0; i < OPTIONS.length; i++) {
-        const by = btnStartY + i * (btnH + 18);
+        const by = btnStartY + i * (btnH + btnGap);
         if (pointInRect(px, py, btnX, by, btnW, btnH)) {
           if (this.selectedIndex !== i) {
             this.selectedIndex = i;
@@ -154,10 +161,12 @@ export class PauseOverlay {
     const ease = 1 - Math.pow(1 - this.openAnim, 3);
     const { audio, input } = this.services;
     const lbl = input.getButtonLabels();
+    const renderMode = this.services.renderMode ?? '2D';
+    const is3D = renderMode === '3D';
 
     ctx.save();
-    // Cozy warm espresso backdrop scrim
-    ctx.fillStyle = `rgba(18, 10, 7, ${0.82 * ease})`;
+    // High-contrast espresso backdrop scrim blocks bright 3D props/flames behind modal
+    ctx.fillStyle = `rgba(12, 7, 5, ${0.9 * ease})`;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
     const cx = LOGICAL_WIDTH * 0.5;
@@ -170,49 +179,51 @@ export class PauseOverlay {
     const { x, y, w, h } = this.modal;
 
     // Outer Bistro Menu Card
-    drawRoundedRect(ctx, x + 8, y + 12, w, h, 30, 'rgba(0, 0, 0, 0.45)');
-    drawRoundedRect(ctx, x, y, w, h, 30, '#231510', '#D97706', 4);
-    drawRoundedRect(ctx, x + 16, y + 16, w - 32, h - 32, 22, undefined, 'rgba(255, 209, 102, 0.2)', 2);
+    drawRoundedRect(ctx, x + 8, y + 12, w, h, 30, 'rgba(0, 0, 0, 0.55)');
+    drawRoundedRect(ctx, x, y, w, h, 30, '#1E120D', '#F59E0B', 4);
+    drawRoundedRect(ctx, x + 16, y + 16, w - 32, h - 32, 22, undefined, 'rgba(255, 209, 102, 0.24)', 2);
 
     // Header
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#FDE68A';
-    ctx.font = '800 16px "Outfit", sans-serif';
-    ctx.fillText(`${gameMeta.title}  ·  KITCHEN BREAK`, cx, y + 54);
+    this.drawFittedText(ctx, `${gameMeta.title}  ·  KITCHEN BREAK`, cx, y + 48, w - 160, {
+      font: '800 16px "Outfit", sans-serif',
+      fill: '#FDE68A',
+      align: 'center',
+    });
 
-    drawOutlinedText(ctx, 'PAUSED', cx, y + 104, {
-      font: '900 54px "Outfit", sans-serif',
+    drawOutlinedText(ctx, 'PAUSED', cx, y + 94, {
+      font: '900 50px "Outfit", sans-serif',
       fill: '#FFFDF7',
+      stroke: 'rgba(12, 7, 5, 0.95)',
+      strokeWidth: 6,
     });
 
     // Subtle divider line
-    ctx.fillStyle = 'rgba(255, 209, 102, 0.16)';
-    ctx.fillRect(x + 64, y + 146, w - 128, 2);
+    ctx.fillStyle = 'rgba(255, 209, 102, 0.2)';
+    ctx.fillRect(x + 64, y + 132, w - 128, 2);
 
     // =========================================================================
-    // LEFT COLUMN: AUDIO MIXER + ACTIONS
+    // LEFT COLUMN: AUDIO MIXER + ACTIONS + 2D/3D VIEW SHORTCUTS
     // =========================================================================
+    const vs = this.volSlider;
     ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
     ctx.fillStyle = '#FDE68A';
     ctx.font = '900 16px "Outfit", sans-serif';
-    ctx.fillText('KITCHEN AUDIO MIXER', 320, 290);
+    ctx.fillText('KITCHEN AUDIO MIXER', vs.x, vs.y - 24);
 
     // Volume % readout
     const volPct = audio.isMuted ? 0 : Math.round(audio.masterVolume * 100);
     ctx.textAlign = 'right';
-    ctx.fillStyle = volPct > 0 ? '#FFFFFF' : '#94A3B8';
+    ctx.fillStyle = volPct > 0 ? '#FFFFFF' : '#CBD5E1';
     ctx.font = '800 16px "JetBrains Mono", monospace';
-    ctx.fillText(audio.isMuted ? 'MUTED [M]' : `${volPct}%`, 820, 290);
+    ctx.fillText(audio.isMuted ? 'MUTED [M]' : `${volPct}%`, vs.x + vs.w, vs.y - 24);
 
     // Volume Slider Track
-    const vs = this.volSlider;
-    drawRoundedRect(ctx, vs.x, vs.y + 8, vs.w, 12, 6, 'rgba(255, 255, 255, 0.12)', 'rgba(255, 255, 255, 0.2)', 1.5);
+    drawRoundedRect(ctx, vs.x, vs.y + 8, vs.w, 12, 6, 'rgba(255, 255, 255, 0.14)', 'rgba(255, 255, 255, 0.26)', 1.5);
     const fillRatio = audio.isMuted ? 0 : audio.masterVolume;
     if (fillRatio > 0.005) {
       drawRoundedRect(ctx, vs.x, vs.y + 8, vs.w * fillRatio, 12, 6, PALETTE.gold);
     }
-    // Slider Thumb
     const thumbX = vs.x + vs.w * fillRatio;
     ctx.fillStyle = '#FFFDF7';
     ctx.strokeStyle = '#78350F';
@@ -232,27 +243,31 @@ export class PauseOverlay {
       mb.w,
       mb.h,
       14,
-      musicOn ? 'rgba(16, 185, 129, 0.18)' : 'rgba(255, 255, 255, 0.06)',
-      musicOn ? PALETTE.emerald : 'rgba(255, 255, 255, 0.2)',
+      musicOn ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.08)',
+      musicOn ? PALETTE.emerald : 'rgba(255, 255, 255, 0.26)',
       2
     );
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#F8FAFC';
-    ctx.font = '800 18px "Outfit", sans-serif';
-    ctx.fillText(`BISTRO JAZZ GROOVE  [${lbl.p1Secondary}/${lbl.p2Secondary}]`, mb.x + 20, mb.y + mb.h * 0.5 + 1);
+    this.drawFittedText(
+      ctx,
+      `BISTRO JAZZ GROOVE  [${lbl.p1Secondary}/${lbl.p2Secondary}]`,
+      mb.x + 20,
+      mb.y + mb.h * 0.5 + 1,
+      mb.w - 96,
+      {
+        font: '800 18px "Outfit", sans-serif',
+        fill: '#F8FAFC',
+        align: 'left',
+      }
+    );
     ctx.textAlign = 'right';
-    ctx.fillStyle = musicOn ? PALETTE.emerald : '#94A3B8';
+    ctx.fillStyle = musicOn ? PALETTE.emerald : '#CBD5E1';
     ctx.font = '900 18px "JetBrains Mono", monospace';
     ctx.fillText(musicOn ? 'ON' : 'OFF', mb.x + mb.w - 20, mb.y + mb.h * 0.5 + 1);
 
     // 4 Action Buttons
-    const btnX = 320;
-    const btnW = 500;
-    const btnH = 62;
-    const btnStartY = 472;
-
+    const { x: btnX, startY: btnStartY, w: btnW, h: btnH, gap: btnGap } = this.actionBtns;
     OPTIONS.forEach((opt, idx) => {
-      const by = btnStartY + idx * (btnH + 18);
+      const by = btnStartY + idx * (btnH + btnGap);
       const selected = idx === this.selectedIndex;
       drawRoundedRect(
         ctx,
@@ -261,81 +276,223 @@ export class PauseOverlay {
         btnW,
         btnH,
         15,
-        selected ? opt.accent : 'rgba(255, 255, 255, 0.06)',
-        selected ? '#FFFFFF' : 'rgba(255, 255, 255, 0.16)',
+        selected ? opt.accent : 'rgba(255, 255, 255, 0.08)',
+        selected ? '#FFFFFF' : 'rgba(255, 255, 255, 0.22)',
         selected ? 3 : 1.5
       );
-      drawOutlinedText(ctx, opt.label, btnX + btnW * 0.5, by + btnH * 0.5 + 1, {
-        font: '900 21px "Outfit", sans-serif',
+      this.drawFittedText(ctx, opt.label, btnX + btnW * 0.5, by + btnH * 0.5 + 1, btnW - 36, {
+        font: '900 20px "Outfit", sans-serif',
         fill: selected ? '#160D09' : '#FFFDF7',
+        stroke: selected ? undefined : 'rgba(12, 7, 5, 0.85)',
+        strokeWidth: 3,
+        align: 'center',
       });
     });
+
+    // View Mode (F2) & System Shortcuts Box
+    const sb = this.shortcutBox;
+    drawRoundedRect(ctx, sb.x, sb.y, sb.w, sb.h, 16, 'rgba(12, 7, 5, 0.72)', 'rgba(255, 209, 102, 0.3)', 1.8);
+
+    // Live 2D/3D status row
+    drawRoundedRect(
+      ctx,
+      sb.x + 14,
+      sb.y + 12,
+      sb.w - 28,
+      38,
+      10,
+      is3D ? 'rgba(217, 119, 6, 0.24)' : 'rgba(16, 185, 129, 0.22)',
+      is3D ? PALETTE.gold : PALETTE.emerald,
+      1.8
+    );
+    this.drawFittedText(ctx, `[F2] TOGGLE 2D / 3D VIEW`, sb.x + 28, sb.y + 32, sb.w - 160, {
+      font: '900 15px "Outfit", sans-serif',
+      fill: '#FFFDF7',
+      align: 'left',
+    });
+    ctx.textAlign = 'right';
+    ctx.fillStyle = is3D ? '#FDE68A' : '#A7F3D0';
+    ctx.font = '900 15px "JetBrains Mono", monospace';
+    ctx.fillText(`MODE: ${renderMode}`, sb.x + sb.w - 28, sb.y + 32);
+
+    this.drawFittedText(
+      ctx,
+      `[M] Mute Audio   ·   [T] Warm-Up Overlay   ·   [ESC] Resume`,
+      sb.x + sb.w * 0.5,
+      sb.y + 74,
+      sb.w - 28,
+      {
+        font: '700 14px "Plus Jakarta Sans", sans-serif',
+        fill: '#E2E8F0',
+        align: 'center',
+      }
+    );
 
     // =========================================================================
     // RIGHT COLUMN: VISUAL SPLIT-CONTROLLER DIAGRAM & QUICK LEGEND
     // =========================================================================
-    const diagX = 874;
-    const diagY = 278;
-    const diagW = 730;
-    const diagH = 540;
-    drawRoundedRect(ctx, diagX, diagY, diagW, diagH, 22, 'rgba(15, 9, 7, 0.72)', 'rgba(255, 209, 102, 0.22)', 2);
+    const { x: diagX, y: diagY, w: diagW, h: diagH } = this.diagPanel;
+    drawRoundedRect(ctx, diagX, diagY, diagW, diagH, 22, 'rgba(12, 7, 5, 0.82)', 'rgba(255, 209, 102, 0.28)', 2);
 
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#FDE68A';
-    ctx.font = '900 17px "Outfit", sans-serif';
     const padTitle = input.status.connected
       ? `SPLIT-CONTROLLER LEGEND  ·  ${input.status.name.toUpperCase()}`
       : 'SPLIT-CONTROLLER & KEYBOARD LEGEND';
-    ctx.fillText(padTitle, diagX + diagW * 0.5, diagY + 34);
+    this.drawFittedText(ctx, padTitle, diagX + diagW * 0.5, diagY + 30, diagW - 48, {
+      font: '900 17px "Outfit", sans-serif',
+      fill: '#FDE68A',
+      align: 'center',
+    });
 
-    // Draw stylized Split Gamepad silhouette in center of right panel!
-    this.renderSplitControllerDiagram(ctx, diagX + diagW * 0.5, diagY + 215, lbl);
+    // Stylized Split Gamepad silhouette
+    this.renderSplitControllerDiagram(ctx, diagX + diagW * 0.5, diagY + 188, lbl);
 
     // Two clean side-by-side P1 / P2 Binding Cards underneath diagram
-    const cardY = diagY + 350;
-    const cardW = 332;
-    const cardH = 166;
+    const cardY = diagY + 324;
+    const cardGap = 20;
+    const cardW = (diagW - 48 - cardGap) / 2;
+    const cardH = 212;
 
-    // P1 Cyan Card
-    drawRoundedRect(ctx, diagX + 24, cardY, cardW, cardH, 16, 'rgba(0, 229, 255, 0.08)', PALETTE.p1, 2);
-    ctx.textAlign = 'left';
-    ctx.fillStyle = PALETTE.p1;
-    ctx.font = '900 16px "Outfit", sans-serif';
-    ctx.fillText('P1 · LEFT HAND (CYAN)', diagX + 42, cardY + 28);
-    ctx.fillStyle = '#F8FAFC';
-    ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(`• L-Stick / WASD: Move Hand`, diagX + 42, cardY + 60);
-    ctx.fillText(`• Hold ${lbl.p1Primary} / Shift / E: Grab & Catch`, diagX + 42, cardY + 88);
-    ctx.fillText(`• Tap ${lbl.p1Secondary} / Q: Chop · Throw · Slap`, diagX + 42, cardY + 116);
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = '700 13.5px "JetBrains Mono", monospace';
-    ctx.fillText(`• ${lbl.p1Taunt} / 1: Cheer!`, diagX + 42, cardY + 144);
+    this.renderBindingCard(ctx, {
+      x: diagX + 24,
+      y: cardY,
+      w: cardW,
+      h: cardH,
+      title: 'P1 · LEFT HAND (CYAN)',
+      accent: PALETTE.p1,
+      bg: 'rgba(0, 229, 255, 0.1)',
+      lines: [
+        `Move: L-Stick / WASD`,
+        `Grab & Pour: Hold ${lbl.p1Primary} / Shift / E`,
+        `Chop · Spread · Toss: Tap ${lbl.p1Secondary} / Q`,
+        `Cheer: ${lbl.p1Taunt} / 1`,
+      ],
+    });
 
-    // P2 Coral Card
-    drawRoundedRect(ctx, diagX + diagW - 24 - cardW, cardY, cardW, cardH, 16, 'rgba(255, 46, 126, 0.08)', PALETTE.p2, 2);
-    ctx.fillStyle = PALETTE.p2;
-    ctx.font = '900 16px "Outfit", sans-serif';
-    ctx.fillText('P2 · RIGHT HAND (CORAL)', diagX + diagW - 24 - cardW + 18, cardY + 28);
-    ctx.fillStyle = '#F8FAFC';
-    ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(`• R-Stick / Arrows: Move Hand`, diagX + diagW - 24 - cardW + 18, cardY + 60);
-    ctx.fillText(`• Hold ${lbl.p2Primary} / Enter: Grab & Catch`, diagX + diagW - 24 - cardW + 18, cardY + 88);
-    ctx.fillText(`• Tap ${lbl.p2Secondary} / O: Flip · Bell · Throw`, diagX + diagW - 24 - cardW + 18, cardY + 116);
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = '700 13.5px "JetBrains Mono", monospace';
-    ctx.fillText(`• ${lbl.p2Taunt} / 0: Cheer!`, diagX + diagW - 24 - cardW + 18, cardY + 144);
+    this.renderBindingCard(ctx, {
+      x: diagX + 24 + cardW + cardGap,
+      y: cardY,
+      w: cardW,
+      h: cardH,
+      title: 'P2 · RIGHT HAND (CORAL)',
+      accent: PALETTE.p2,
+      bg: 'rgba(255, 46, 126, 0.1)',
+      lines: [
+        `Move: R-Stick / Arrows`,
+        `Grab & Pour: Hold ${lbl.p2Primary} / Enter`,
+        `Flip · Bell · Toss: Tap ${lbl.p2Secondary} / O`,
+        `Cheer: ${lbl.p2Taunt} / 0`,
+      ],
+    });
+
+    // =========================================================================
+    // BOTTOM KITCHEN STATIONS & ALLEY-OOP FIELD GUIDE
+    // =========================================================================
+    this.renderKitchenGuideStrip(ctx, lbl);
 
     // Footer tip
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#CBD5E1';
-    ctx.font = '600 15px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(
-      `Tip: Flick ${lbl.p1Secondary}/${lbl.p2Secondary} to toss ingredients — hold ${lbl.p1Primary}/${lbl.p2Primary} to snatch an ALLEY-OOP mid-air!   ·   [ESC / START] Resume`,
+    this.drawFittedText(
+      ctx,
+      `[ESC / START] Resume   ·   [F2] Toggle 2D/3D (${renderMode})   ·   [${lbl.p1Secondary}/${lbl.p2Secondary}] Toggle Music   ·   [Arrows / Stick] Navigate`,
       cx,
-      y + h - 42
+      y + h - 38,
+      w - 96,
+      {
+        font: '700 15px "Plus Jakarta Sans", sans-serif',
+        fill: '#E2E8F0',
+        align: 'center',
+      }
     );
 
     ctx.restore();
+  }
+
+  private renderBindingCard(
+    ctx: CanvasRenderingContext2D,
+    opts: {
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      title: string;
+      accent: string;
+      bg: string;
+      lines: readonly string[];
+    }
+  ): void {
+    const { x, y, w, h, title, accent, bg, lines } = opts;
+    drawRoundedRect(ctx, x, y, w, h, 16, bg, accent, 2);
+
+    this.drawFittedText(ctx, title, x + 20, y + 30, w - 40, {
+      font: '900 16px "Outfit", sans-serif',
+      fill: accent,
+      align: 'left',
+    });
+
+    lines.forEach((line, idx) => {
+      const isLast = idx === lines.length - 1;
+      this.drawFittedText(ctx, `• ${line}`, x + 20, y + 70 + idx * 34, w - 40, {
+        font: isLast ? '700 14.5px "JetBrains Mono", monospace' : '700 15.5px "Plus Jakarta Sans", sans-serif',
+        fill: isLast ? '#CBD5E1' : '#F8FAFC',
+        align: 'left',
+      });
+    });
+  }
+
+  private renderKitchenGuideStrip(
+    ctx: CanvasRenderingContext2D,
+    lbl: ReturnType<EngineServices['input']['getButtonLabels']>
+  ): void {
+    const { x, y, w, h } = this.guideStrip;
+    drawRoundedRect(ctx, x, y, w, h, 16, 'rgba(12, 7, 5, 0.78)', 'rgba(255, 209, 102, 0.25)', 1.8);
+
+    const tiles: readonly StationTile[] = [
+      {
+        title: 'CHOP',
+        accent: '#38BDF8',
+        desc: `Set veggie on board + ${lbl.p1Secondary}/Q`,
+      },
+      {
+        title: 'FRYER',
+        accent: '#F59E0B',
+        desc: 'Drop raw fries; grab when crispy',
+      },
+      {
+        title: 'SPREADS',
+        accent: '#EF4444',
+        desc: `Grab bottle; ${lbl.p1Secondary}/drop on plate`,
+      },
+      {
+        title: 'DRINKS',
+        accent: '#EC4899',
+        desc: `Tap ${lbl.p1Primary}/${lbl.p2Primary} at soda fountain`,
+      },
+      {
+        title: 'ALLEY-OOP',
+        accent: PALETTE.emerald,
+        desc: `${lbl.p1Secondary}/${lbl.p2Secondary} toss; partner ${lbl.p1Primary}/${lbl.p2Primary} catch`,
+      },
+    ];
+
+    const padX = 14;
+    const gap = 12;
+    const tileW = (w - padX * 2 - gap * (tiles.length - 1)) / tiles.length;
+    const tileY = y + 12;
+    const tileH = h - 24;
+
+    tiles.forEach((tile, idx) => {
+      const tx = x + padX + idx * (tileW + gap);
+      drawRoundedRect(ctx, tx, tileY, tileW, tileH, 11, 'rgba(255, 255, 255, 0.06)', tile.accent, 1.5);
+      this.drawFittedText(ctx, tile.title, tx + 12, tileY + 21, tileW - 24, {
+        font: '900 14px "Outfit", sans-serif',
+        fill: tile.accent,
+        align: 'left',
+      });
+      this.drawFittedText(ctx, tile.desc, tx + 12, tileY + 46, tileW - 24, {
+        font: '700 13.5px "Plus Jakarta Sans", sans-serif',
+        fill: '#F8FAFC',
+        align: 'left',
+      });
+    });
   }
 
   private renderSplitControllerDiagram(
@@ -385,7 +542,7 @@ export class PauseOverlay {
     ctx.fill();
     ctx.stroke();
 
-    // Dashed split seam down the middle!
+    // Dashed split seam down the middle
     ctx.strokeStyle = PALETTE.gold;
     ctx.lineWidth = 2.5;
     ctx.setLineDash([6, 6]);
@@ -409,7 +566,7 @@ export class PauseOverlay {
     ctx.fill();
 
     // D-Pad silhouette
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
     ctx.fillRect(-74, 6, 30, 10);
     ctx.fillRect(-64, -4, 10, 30);
 
@@ -441,7 +598,7 @@ export class PauseOverlay {
     }
 
     // Crisp Callout Labels around the gamepad
-    ctx.font = '900 13px "JetBrains Mono", monospace';
+    ctx.font = '900 13.5px "JetBrains Mono", monospace';
     ctx.textBaseline = 'middle';
 
     ctx.textAlign = 'right';
@@ -456,6 +613,55 @@ export class PauseOverlay {
     ctx.fillText(`ACTION ${lbl.p2Secondary}`, 168, -56);
     ctx.fillText('R-STICK', 222, 14);
 
+    ctx.restore();
+  }
+
+  private drawFittedText(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    x: number,
+    y: number,
+    maxWidth: number,
+    opts: {
+      font: string;
+      fill: string | CanvasGradient;
+      stroke?: string;
+      strokeWidth?: number;
+      align?: CanvasTextAlign;
+    }
+  ): void {
+    ctx.save();
+    ctx.font = opts.font;
+    ctx.textAlign = opts.align ?? 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+
+    let fitted = text;
+    if (maxWidth > 0 && ctx.measureText(fitted).width > maxWidth) {
+      const match = /^(\d+\s+)(\d+(?:\.\d+)?)(px\s+.+)$/.exec(opts.font);
+      if (match) {
+        const baseSize = Number(match[2]);
+        const minSize = Math.max(11, Math.round(baseSize * 0.78));
+        for (let s = baseSize - 1; s >= minSize; s--) {
+          ctx.font = `${match[1]}${s}${match[3]}`;
+          if (ctx.measureText(fitted).width <= maxWidth) break;
+        }
+      }
+      if (ctx.measureText(fitted).width > maxWidth) {
+        while (fitted.length > 4 && ctx.measureText(`${fitted}…`).width > maxWidth) {
+          fitted = fitted.slice(0, -1);
+        }
+        fitted = `${fitted.trimEnd()}…`;
+      }
+    }
+
+    if (opts.stroke) {
+      ctx.strokeStyle = opts.stroke;
+      ctx.lineWidth = opts.strokeWidth ?? 4;
+      ctx.strokeText(fitted, x, y);
+    }
+    ctx.fillStyle = opts.fill;
+    ctx.fillText(fitted, x, y);
     ctx.restore();
   }
 }

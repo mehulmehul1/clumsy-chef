@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { TOON_PALETTE, type FoodFaceEmotion } from './Render3DTypes';
 
 export interface FoodFaceTextureOptions {
@@ -427,6 +427,7 @@ export function getFoodFaceTexture(
   texture.minFilter = THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
   texture.generateMipmaps = false;
+  texture.userData.isSharedCache = true;
   texture.needsUpdate = true;
 
   textureCache.set(key, texture);
@@ -449,13 +450,14 @@ export function clearFoodFaceCache(): void {
 export function createFoodFaceMaterial(
   emotion: FoodFaceEmotion = 'happy',
   options?: { opacity?: number; depthWrite?: boolean }
-): THREE.MeshBasicMaterial {
-  const texture = getFoodFaceTexture(emotion);
-  return new THREE.MeshBasicMaterial({
-    map: texture,
+): THREE.MeshBasicNodeMaterial {
+  const tex = getFoodFaceTexture(emotion);
+  return new THREE.MeshBasicNodeMaterial({
+    map: tex,
     transparent: true,
     opacity: options?.opacity ?? 1.0,
     depthWrite: options?.depthWrite ?? false,
+    alphaTest: 0.05,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
@@ -464,16 +466,19 @@ export function createFoodFaceMaterial(
 }
 
 /**
- * Creates a planar decal mesh oriented horizontally (flat on XZ, facing +Y),
- * ready to attach to buns, patties, fried eggs, and drink cup caps.
+ * Creates a planar decal mesh oriented either horizontally ('top', facing +Y upward)
+ * or upright forward ('front', facing +Z toward camera).
  */
 export function createFoodFaceDecal(
   emotion: FoodFaceEmotion = 'happy',
-  size: number = 0.45
+  size: number = 0.45,
+  orientation: 'top' | 'front' = 'top'
 ): THREE.Mesh {
   const geometry = new THREE.PlaneGeometry(size, size);
-  // Rotate plane so normal points +Y (upward on food item)
-  geometry.rotateX(-Math.PI / 2);
+  if (orientation === 'top') {
+    // Rotate plane so normal points +Y (upward on horizontal surfaces like patties)
+    geometry.rotateX(-Math.PI / 2);
+  }
   const material = createFoodFaceMaterial(emotion);
   const decal = new THREE.Mesh(geometry, material);
   decal.name = 'food_face';
@@ -501,6 +506,11 @@ export function applyFoodFaceToMesh(
   const existing = mesh.getObjectByName('food_face');
   if (existing) {
     mesh.remove(existing);
+    if ((existing as THREE.Mesh).isMesh) {
+      const m = existing as THREE.Mesh;
+      m.geometry?.dispose();
+      if (!Array.isArray(m.material)) m.material?.dispose();
+    }
   }
 
   // Compute top elevation of target mesh
@@ -527,8 +537,11 @@ export function updateFoodFace(mesh: THREE.Mesh, emotion: FoodFaceEmotion): bool
   const decal = mesh.getObjectByName('food_face') as THREE.Mesh | undefined;
   if (!decal) return false;
 
-  const mat = decal.material as THREE.MeshBasicMaterial;
-  mat.map = getFoodFaceTexture(emotion);
-  mat.needsUpdate = true;
+  const tex = getFoodFaceTexture(emotion);
+  const mat = decal.material as THREE.MeshBasicNodeMaterial;
+  if (mat.map !== tex) {
+    mat.map = tex;
+    mat.needsUpdate = true;
+  }
   return true;
 }

@@ -22,19 +22,12 @@
   </head>
   <body class="m-0 p-0 bg-[#1B100C] overflow-hidden select-none">
     <main class="relative w-screen h-screen flex items-center justify-center bg-[#1B100C]">
-      <canvas id="arcade-canvas" class="block outline-none shadow-2xl"></canvas>
-      <canvas id="webgl-canvas" class="outline-none shadow-2xl" style="display: none;"></canvas>
-      <button
-        id="render-mode-btn"
-        class="absolute top-4 left-4 z-50 px-4 py-2 rounded-xl border border-emerald-400/40 bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-mono font-bold tracking-wider backdrop-blur transition-all flex items-center gap-2 shadow-xl hover:scale-105 cursor-pointer select-none"
-        title="Toggle between Native 2D and Full 3D (Press F2)"
-      >
-        <span>🎮 MODE: 2D (F2)</span>
-      </button>
+      <canvas id="arcade-canvas" class="block outline-none shadow-2xl" style="display: none;"></canvas>
+      <canvas id="webgl-canvas" class="block outline-none shadow-2xl"></canvas>
       <a
-        href="/viewer.html"
+        href="./viewer.html"
         title="Open 3D Asset Gallery & Inspector"
-        class="absolute top-4 right-4 z-50 px-3.5 py-1.5 rounded-xl bg-[#2E1A11]/85 hover:bg-[#3D2317] border border-[#7C3E20] text-[#FDE047] hover:text-white text-xs font-mono font-bold tracking-wider backdrop-blur transition-all flex items-center gap-2 shadow-xl hover:scale-105"
+        class="absolute bottom-3 right-3 z-50 px-3.5 py-1.5 rounded-xl bg-[#2E1A11]/85 hover:bg-[#3D2317] border border-[#7C3E20] text-[#FDE047] hover:text-white text-xs font-mono font-bold tracking-wider backdrop-blur transition-all flex items-center gap-2 shadow-xl hover:scale-105"
       >
         <span>🔍 3D Assets Inspector ↗</span>
       </a>

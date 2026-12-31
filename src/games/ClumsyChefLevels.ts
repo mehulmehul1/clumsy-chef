@@ -4,6 +4,207 @@
 
 export type DrinkFlavor = 'cola' | 'orange' | 'berry';
 export type SauceKind = 'ketchup' | 'mayo' | 'mustard';
+export type ChefHatId = 'classic' | 'spicy-bandana' | 'michelin-beret' | 'gold-crown' | 'bandit-cap';
+export type ChefUpgradeId =
+  | 'turbo-burners'
+  | 'wide-platter'
+  | 'express-belt'
+  | 'copper-fever'
+  | 'rat-bait-bell'
+  | 'non-stick'
+  | 'twin-fryer';
+
+export interface ChefHatMeta {
+  id: ChefHatId;
+  name: string;
+  unlockHint: string;
+  bandColor: string;
+  accentColor: string;
+}
+
+export const CHEF_HATS: readonly ChefHatMeta[] = [
+  {
+    id: 'classic',
+    name: 'Classic Toque',
+    unlockHint: 'Unlocked by default',
+    bandColor: '#E11D48',
+    accentColor: '#FFFFFF',
+  },
+  {
+    id: 'spicy-bandana',
+    name: 'Spicy Bandana',
+    unlockHint: 'Serve 3+ dishes or earn 3 Stars',
+    bandColor: '#EA580C',
+    accentColor: '#FDE047',
+  },
+  {
+    id: 'michelin-beret',
+    name: 'Bistro Beret',
+    unlockHint: 'Reach 6 Stars or Endless Shift 2',
+    bandColor: '#1E3A8A',
+    accentColor: '#38BDF8',
+  },
+  {
+    id: 'bandit-cap',
+    name: 'Rat Buster Cap',
+    unlockHint: 'Earn 9 Stars or survive Endless Shift 3',
+    bandColor: '#78350F',
+    accentColor: '#F59E0B',
+  },
+  {
+    id: 'gold-crown',
+    name: 'Master Crown',
+    unlockHint: 'Earn 15 Stars or Endless Shift 4',
+    bandColor: '#D97706',
+    accentColor: '#FACC15',
+  },
+];
+
+export interface ChefUpgradeDef {
+  id: ChefUpgradeId;
+  title: string;
+  desc: string;
+  badge: string;
+  color: string;
+  maxStacks: number;
+}
+
+export const CHEF_UPGRADES: readonly ChefUpgradeDef[] = [
+  {
+    id: 'turbo-burners',
+    title: 'Turbo Burners',
+    desc: '+22% grill cook speed & gentler grease fires',
+    badge: 'GRILL+',
+    color: '#F97316',
+    maxStacks: 3,
+  },
+  {
+    id: 'wide-platter',
+    title: 'Wide Platter',
+    desc: '+28px plate stack magnetism & generous aim',
+    badge: 'STACK+',
+    color: '#06B6D4',
+    maxStacks: 3,
+  },
+  {
+    id: 'express-belt',
+    title: 'Express Conveyor',
+    desc: '+35% belt serve speed & drop-zone pull',
+    badge: 'BELT+',
+    color: '#10B981',
+    maxStacks: 2,
+  },
+  {
+    id: 'copper-fever',
+    title: 'Copper Fever',
+    desc: '+1 bonus streak charge on handoffs & serves',
+    badge: 'FEVER+',
+    color: '#F59E0B',
+    maxStacks: 2,
+  },
+  {
+    id: 'rat-bait-bell',
+    title: 'Rat-Scare Bell',
+    desc: 'Ringing the Bell panics & chases off the Bandit Rat',
+    badge: 'ANTI-RAT',
+    color: '#EC4899',
+    maxStacks: 2,
+  },
+  {
+    id: 'non-stick',
+    title: 'Non-Stick Wax',
+    desc: 'Halves slippery olive oil puddles & duration',
+    badge: 'GRIP+',
+    color: '#8B5CF6',
+    maxStacks: 2,
+  },
+  {
+    id: 'twin-fryer',
+    title: 'Twin Fryer Coil',
+    desc: '+35% crispy fry speed across all shifts',
+    badge: 'FRY+',
+    color: '#EAB308',
+    maxStacks: 2,
+  },
+];
+
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function getDailySeedKey(date = new Date()): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getDailySeedInt(dateKey = getDailySeedKey()): number {
+  const digits = dateKey.replaceAll('-', '');
+  const base = Number(digits) || 20261127;
+  return Math.imul(base, 2654435761) >>> 0;
+}
+
+export function rollUpgradeChoices(
+  currentStacks: Partial<Record<ChefUpgradeId, number>>,
+  rng: () => number = Math.random
+): ChefUpgradeDef[] {
+  const pool = CHEF_UPGRADES.filter((u) => (currentStacks[u.id] ?? 0) < u.maxStacks);
+  const copy = [...pool];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, 3);
+}
+
+export function buildEndlessWaveConfig(shiftNum: number, mode: 'endless' | 'daily'): LevelConfig {
+  const s = Math.max(1, Math.floor(shiftNum));
+  const durationSec = Math.max(75, Math.min(115, 90 + (s % 2 === 0 ? 10 : 0)));
+  const passQuota = Math.round((420 + (s - 1) * 190) / 20) * 20;
+  const tag = mode === 'daily' ? `DAILY SHIFT ${s}` : `ENDLESS SHIFT ${s}`;
+  return {
+    level: Math.min(30, 20 + s),
+    chapter: 6,
+    title: tag,
+    subtitle:
+      mode === 'daily'
+        ? `Global Daily Seed (${getDailySeedKey()}) · Quota $${passQuota}`
+        : `Survive & earn $${passQuota} rent to draft an upgrade!`,
+    kind: 'rush',
+    orderGoal: 5 + s,
+    durationSec,
+    starThresholds: [passQuota, Math.round(passQuota * 1.45), Math.round(passQuota * 1.95)],
+    bins: ['bun', 'patty-raw', 'cheese', 'lettuce-shredded', 'tomato-whole', 'fries-raw'],
+    sauces: ['ketchup', 'mayo', 'mustard'],
+    drinks: ['cola', 'orange', 'berry'],
+    chopBoardUnlocked: true,
+    fryerUnlocked: true,
+    drinkMachineUnlocked: true,
+    plateCount: s >= 2 ? 3 : 2,
+    maxActiveTickets: s >= 3 ? 3 : 2,
+    maxBurgersPerOrder: s >= 4 ? 3 : 2,
+    minBurgersPerOrder: 1,
+    allowDoublePatty: s >= 2,
+    allowFries: true,
+    allowDrinks: true,
+    vipChance: Math.min(0.45, 0.14 + s * 0.05),
+    spawnCadenceSec: Math.max(4.6, 8.2 - s * 0.45),
+    canBurn: true,
+    burnSeconds: Math.max(6.2, 10.5 - s * 0.55),
+    ticketsExpire: true,
+    enableRat: s >= 2,
+    enableOil: s >= 2,
+    enableFire: s >= 3,
+    enableSlap: true,
+  };
+}
 
 export type ChefBinKind =
   | 'bun'
@@ -603,14 +804,15 @@ export interface GeneratedOrder {
   baseTime: number;
 }
 
-function pick<T>(arr: readonly T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
+function pick<T>(arr: readonly T[], rng: () => number = Math.random): T {
+  return arr[Math.floor(rng() * arr.length)];
 }
 
 function buildBurgerForLevel(
   config: LevelConfig,
   mustInclude?: StackLayer,
-  preferDouble = false
+  preferDouble = false,
+  rng: () => number = Math.random
 ): GeneratedBurgerEntry {
   const fillings: StackLayer[] = ['patty-cooked'];
 
@@ -619,7 +821,7 @@ function buildBurgerForLevel(
   const hasTomato = config.bins.includes('tomato-whole');
 
   const doublePatty =
-    (preferDouble || (config.allowDoublePatty && Math.random() < 0.24)) &&
+    (preferDouble || (config.allowDoublePatty && rng() < 0.24)) &&
     config.allowDoublePatty;
   if (doublePatty) {
     fillings.push('patty-cooked');
@@ -645,10 +847,10 @@ function buildBurgerForLevel(
   const maxExtras = config.level === 1 ? 0 : config.level <= 3 ? 1 : config.level <= 8 ? 2 : 3;
   const desiredExtras = Math.min(
     extras.length,
-    maxExtras === 0 ? 0 : Math.max(mustInclude ? 1 : 0, Math.floor(Math.random() * (maxExtras + 1)))
+    maxExtras === 0 ? 0 : Math.max(mustInclude ? 1 : 0, Math.floor(rng() * (maxExtras + 1)))
   );
 
-  const shuffledExtras = [...extras].sort(() => Math.random() - 0.5);
+  const shuffledExtras = [...extras].sort(() => rng() - 0.5);
   for (const ex of shuffledExtras) {
     if (fillings.filter((f) => f !== 'patty-cooked' && !f.startsWith('sauce-')).length >= desiredExtras) {
       break;
@@ -660,9 +862,9 @@ function buildBurgerForLevel(
   if (
     sauceLayers.length > 0 &&
     !fillings.some((f) => f.startsWith('sauce-')) &&
-    Math.random() < (config.level <= 8 ? 0.8 : 0.65)
+    rng() < (config.level <= 8 ? 0.8 : 0.65)
   ) {
-    fillings.push(pick(sauceLayers));
+    fillings.push(pick(sauceLayers, rng));
   }
 
   // Give the burger a crisp, intuitive label
@@ -684,7 +886,8 @@ function buildBurgerForLevel(
 export function generateOrderForLevel(
   config: LevelConfig,
   spawnIndex: number,
-  isVip: boolean
+  isVip: boolean,
+  rng: () => number = Math.random
 ): GeneratedOrder {
   const entries: GeneratedOrderEntry[] = [];
 
@@ -695,14 +898,14 @@ export function generateOrderForLevel(
     if (config.level === 26 && (spawnIndex === 0 || spawnIndex === 2)) {
       burgerCount = 3;
     } else {
-      const r = Math.random();
+      const r = rng();
       burgerCount = r < 0.38 ? 3 : r < 0.78 ? 2 : 1;
     }
   } else if (config.maxBurgersPerOrder === 2) {
     if (config.minBurgersPerOrder === 2 || spawnIndex === 0) {
       burgerCount = 2;
     } else {
-      burgerCount = Math.random() < 0.65 ? 2 : 1;
+      burgerCount = rng() < 0.65 ? 2 : 1;
     }
   }
 
@@ -713,7 +916,7 @@ export function generateOrderForLevel(
   let forceDrink = false;
   let preferDouble = false;
 
-  if (spawnIndex < 2 || Math.random() < 0.55) {
+  if (spawnIndex < 2 || rng() < 0.55) {
     switch (config.spotlightFeature) {
       case 'cheese':
         spotlightLayer = 'cheese';
@@ -764,7 +967,8 @@ export function generateOrderForLevel(
       buildBurgerForLevel(
         config,
         b === 0 ? spotlightLayer : undefined,
-        b === 0 && preferDouble
+        b === 0 && preferDouble,
+        rng
       )
     );
   }
@@ -773,7 +977,7 @@ export function generateOrderForLevel(
   const addFries =
     config.allowFries &&
     entries.length < 4 &&
-    (forceFries || Math.random() < (burgerCount >= 2 ? 0.45 : 0.68));
+    (forceFries || rng() < (burgerCount >= 2 ? 0.45 : 0.68));
   if (addFries) {
     entries.push({ kind: 'fries' });
   }
@@ -782,9 +986,9 @@ export function generateOrderForLevel(
     config.allowDrinks &&
     config.drinks.length > 0 &&
     entries.length < 4 &&
-    (forceDrink || Math.random() < (burgerCount >= 2 ? 0.52 : 0.72));
+    (forceDrink || rng() < (burgerCount >= 2 ? 0.52 : 0.72));
   if (addDrink) {
-    const flavor = spotlightDrink ?? pick(config.drinks);
+    const flavor = spotlightDrink ?? pick(config.drinks, rng);
     entries.push({ kind: 'drink', flavor });
   }
 
@@ -862,6 +1066,12 @@ export interface CareerProgress {
   lifetimeAlleyOops: number;
   bestOverallScore: number;
   bestOverallStars: number;
+  equippedHat: ChefHatId;
+  endlessBestShift: number;
+  endlessBestScore: number;
+  dailyBestDate: string;
+  dailyBestScore: number;
+  dailyBestShift: number;
 }
 
 export interface ShiftTelemetry {
@@ -880,7 +1090,59 @@ export function createDefaultCareerProgress(): CareerProgress {
     lifetimeAlleyOops: 0,
     bestOverallScore: 0,
     bestOverallStars: 0,
+    equippedHat: 'classic',
+    endlessBestShift: 0,
+    endlessBestScore: 0,
+    dailyBestDate: '',
+    dailyBestScore: 0,
+    dailyBestShift: 0,
   };
+}
+
+export function getUnlockedHats(progress: CareerProgress): ChefHatId[] {
+  const totalStars = getTotalCareerStars(progress);
+  const unlocked: ChefHatId[] = ['classic'];
+  if (progress.lifetimeDishes >= 3 || totalStars >= 3) unlocked.push('spicy-bandana');
+  if (totalStars >= 6 || progress.endlessBestShift >= 2) unlocked.push('michelin-beret');
+  if (totalStars >= 9 || progress.endlessBestShift >= 3) unlocked.push('bandit-cap');
+  if (totalStars >= 15 || progress.endlessBestShift >= 4) unlocked.push('gold-crown');
+  return unlocked;
+}
+
+export function recordEndlessRunResult(
+  progress: CareerProgress,
+  mode: 'endless' | 'daily',
+  shiftReached: number,
+  totalScore: number,
+  telemetry?: ShiftTelemetry
+): CareerProgress {
+  const cleanScore = Math.max(0, Math.floor(totalScore));
+  const cleanShift = Math.max(1, Math.floor(shiftReached));
+  const today = getDailySeedKey();
+  const updated: CareerProgress = {
+    ...progress,
+    lifetimeDishes: progress.lifetimeDishes + Math.max(0, telemetry?.dishesServed ?? 0),
+    lifetimeSlaps: progress.lifetimeSlaps + Math.max(0, telemetry?.handSlaps ?? 0),
+    lifetimeAlleyOops: progress.lifetimeAlleyOops + Math.max(0, telemetry?.alleyOops ?? 0),
+    bestOverallScore: Math.max(progress.bestOverallScore, cleanScore),
+    endlessBestShift: mode === 'endless' ? Math.max(progress.endlessBestShift, cleanShift) : progress.endlessBestShift,
+    endlessBestScore: mode === 'endless' ? Math.max(progress.endlessBestScore, cleanScore) : progress.endlessBestScore,
+    dailyBestDate: mode === 'daily' ? today : progress.dailyBestDate,
+    dailyBestScore:
+      mode === 'daily'
+        ? progress.dailyBestDate === today
+          ? Math.max(progress.dailyBestScore, cleanScore)
+          : cleanScore
+        : progress.dailyBestScore,
+    dailyBestShift:
+      mode === 'daily'
+        ? progress.dailyBestDate === today
+          ? Math.max(progress.dailyBestShift, cleanShift)
+          : cleanShift
+        : progress.dailyBestShift,
+  };
+  saveCareerProgress(updated);
+  return updated;
 }
 
 export function loadCareerProgress(): CareerProgress {
@@ -888,8 +1150,11 @@ export function loadCareerProgress(): CareerProgress {
     const raw = window.localStorage.getItem(CAREER_STORAGE_KEY);
     if (!raw) return createDefaultCareerProgress();
     const parsed = JSON.parse(raw) as Partial<CareerProgress>;
-    // All 30 levels unlocked for developer testing and free selection
-    const highest = CHEF_LEVELS.length;
+    const isDev = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
+    // Keep all 30 levels unlocked in dev mode; use saved progression in release builds.
+    const highest = isDev
+      ? CHEF_LEVELS.length
+      : Math.max(1, Math.min(CHEF_LEVELS.length, Math.floor(Number(parsed.highestUnlockedLevel ?? 1))));
     const stats: Record<number, CareerLevelStat> = {};
     if (parsed.stats && typeof parsed.stats === 'object') {
       for (const [k, v] of Object.entries(parsed.stats)) {
@@ -903,6 +1168,14 @@ export function loadCareerProgress(): CareerProgress {
         }
       }
     }
+    const hatCand = parsed.equippedHat;
+    const equippedHat: ChefHatId =
+      hatCand === 'spicy-bandana' ||
+      hatCand === 'michelin-beret' ||
+      hatCand === 'gold-crown' ||
+      hatCand === 'bandit-cap'
+        ? hatCand
+        : 'classic';
     return {
       highestUnlockedLevel: highest,
       cozyAssist: Boolean(parsed.cozyAssist),
@@ -912,6 +1185,12 @@ export function loadCareerProgress(): CareerProgress {
       lifetimeAlleyOops: Math.max(0, Math.floor(Number(parsed.lifetimeAlleyOops) || 0)),
       bestOverallScore: Math.max(0, Math.floor(Number(parsed.bestOverallScore) || 0)),
       bestOverallStars: Math.max(0, Math.min(4, Math.floor(Number(parsed.bestOverallStars) || 0))),
+      equippedHat,
+      endlessBestShift: Math.max(0, Math.floor(Number(parsed.endlessBestShift) || 0)),
+      endlessBestScore: Math.max(0, Math.floor(Number(parsed.endlessBestScore) || 0)),
+      dailyBestDate: typeof parsed.dailyBestDate === 'string' ? parsed.dailyBestDate : '',
+      dailyBestScore: Math.max(0, Math.floor(Number(parsed.dailyBestScore) || 0)),
+      dailyBestShift: Math.max(0, Math.floor(Number(parsed.dailyBestShift) || 0)),
     };
   } catch {
     return createDefaultCareerProgress();
@@ -949,6 +1228,7 @@ export function recordLevelResult(
     : progress.highestUnlockedLevel;
 
   const updated: CareerProgress = {
+    ...progress,
     highestUnlockedLevel: nextUnlocked,
     cozyAssist: progress.cozyAssist,
     stats: {
