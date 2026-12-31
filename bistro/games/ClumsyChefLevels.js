@@ -785,8 +785,7 @@ function generateOrderForLevel(config, spawnIndex, isVip, rng = Math.random) {
 const CAREER_STORAGE_KEY = "one_pad_party_clumsy_chef_career_v1";
 function createDefaultCareerProgress() {
   return {
-    highestUnlockedLevel: CHEF_LEVELS.length,
-    // Dev unlocked: all 30 levels unlocked
+    highestUnlockedLevel: 1,
     cozyAssist: false,
     stats: {},
     lifetimeDishes: 0,
@@ -830,13 +829,18 @@ function recordEndlessRunResult(progress, mode, shiftReached, totalScore, teleme
   saveCareerProgress(updated);
   return updated;
 }
+// Old test profiles said 30 even before anyone had played. Keep their records;
+// only the continuous run of completed shifts counts toward access.
+export function firstOpen(stats) {
+  let n=1;
+  while(n<CHEF_LEVELS.length && stats[n]?.completed)n++;
+  return n;
+}
 function loadCareerProgress() {
   try {
     const raw = prefs.getItem(CAREER_STORAGE_KEY);
     if (!raw) return createDefaultCareerProgress();
     const parsed = JSON.parse(raw);
-    const isDev = false;
-    const highest = isDev ? CHEF_LEVELS.length : Math.max(1, Math.min(CHEF_LEVELS.length, Math.floor(Number(parsed.highestUnlockedLevel ?? 1))));
     const stats = {};
     if (parsed.stats && typeof parsed.stats === "object") {
       for (const [k, v] of Object.entries(parsed.stats)) {
@@ -853,7 +857,7 @@ function loadCareerProgress() {
     const hatCand = parsed.equippedHat;
     const equippedHat = hatCand === "spicy-bandana" || hatCand === "michelin-beret" || hatCand === "gold-crown" || hatCand === "bandit-cap" ? hatCand : "classic";
     return {
-      highestUnlockedLevel: highest,
+      highestUnlockedLevel: firstOpen(stats),
       cozyAssist: Boolean(parsed.cozyAssist),
       stats,
       lifetimeDishes: Math.max(0, Math.floor(Number(parsed.lifetimeDishes) || 0)),
@@ -879,6 +883,7 @@ function saveCareerProgress(progress) {
   }
 }
 function recordLevelResult(progress, level, stars, score, passed, telemetry) {
+  if(level<1||level>firstOpen(progress.stats))return {progress,isNewRecord:false};
   const prev = progress.stats[level] ?? { stars: 0, bestScore: 0, completed: false };
   const cleanScore = Math.max(0, Math.floor(score));
   const cleanStars = Math.max(0, Math.min(4, Math.floor(stars)));
@@ -888,7 +893,7 @@ function recordLevelResult(progress, level, stars, score, passed, telemetry) {
     bestScore: Math.max(prev.bestScore, cleanScore),
     completed: prev.completed || passed
   };
-  const nextUnlocked = passed ? Math.min(CHEF_LEVELS.length, Math.max(progress.highestUnlockedLevel, level + 1)) : progress.highestUnlockedLevel;
+  const nextUnlocked = firstOpen({...progress.stats,[level]:nextStat});
   const updated = {
     ...progress,
     highestUnlockedLevel: nextUnlocked,

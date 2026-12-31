@@ -1,3 +1,4 @@
+import {recordLevelResult,loadCareerProgress} from './bistro/games/ClumsyChefLevels.js'
 // Native shared hands: each guest sends one stick, one grip and rising edges. The cook owns physics.
 room.maxPlayers=3
 let us=null
@@ -7,18 +8,19 @@ function partner(h,n){for(const t of having('player','team'))if(t.team.host===h&
 export class Link {
  role='local';pendingEmotes=[];latestRemoteP2Flags={}; last=[]; clock=0; recent=-1; state=null; status='local'
  poll(){} reset(){} getLastAckSeqP2(){return 0}
- disconnect(){this.role='local';us.team.side=0;us.team.host=null;this.status='local';this.latestRemoteP2=null;this.latestRemoteP1=null;this.last=[];this.state=null;this.recent=-1}
+ disconnect(){this.role='local';us.team.side=0;us.team.host=null;this.status='local';this.latestRemoteP2=null;this.latestRemoteP1=null;this.last=[];this.state=null;this.recent=-1;this.played=0}
  startHost(){this.disconnect(); if(!cook()){this.role='host-p1';us.team.side=3; us.team.size=0}}
- menu(g){const {input:i,audio:a}=g.services,p=i.pointer;this.cursor=p;let h=cook();if(!h&&us.team.side!==3)this.startHost();
+ menu(g){const {input:i,audio:a}=g.services,p=i.pointer;this.cursor=p;us.team.unlocked=g.career.highestUnlockedLevel;let h=cook();if(!h&&us.team.side!==3)this.startHost();
  const hit=(y)=>p.justPressed&&p.y>=y&&p.y<y+88&&p.x>=574&&p.x<1346
  if(hit(756)||i.p1.secondary.justPressed||i.p2.secondary.justPressed){g.openHomeScreen();return}
  if(hit(640)){open('spawn:invite');return}
- if(!h){if(hit(406)||i.system.enter.justPressed||i.system.space.justPressed){a.play('uiConfirm',1);this.role=partner(us,1)?'tv-host':'host-p1';i.setOnlineRole(this.role);g.openLevelIntro(g.selectedLevel)}return}
+ if(!h){if(hit(406)||i.system.enter.justPressed||i.system.space.justPressed){a.play('uiConfirm',1);this.role=partner(us,1)?'tv-host':'host-p1';i.setOnlineRole(this.role);g.openLevelIntro(Math.min(g.selectedLevel,partner(us,1)?.team.unlocked||30,partner(us,2)?.team.unlocked||30))}return}
  const n=hit(522)?1:hit(406)||i.system.enter.justPressed||i.system.space.justPressed?2:0
  if(!n||partner(h,n))return
+ if(h.team.shift>us.team.unlocked){a.play('buzz',1);this.blocked=time.now+3;return}
  us.team.side=n;us.team.host=h;this.role=n===2?'guest-p2':'qr-pad-p1';i.setOnlineRole(this.role);i.setTouchMode(pointer.touch?'single-p'+n:'off',false);a.play('uiConfirm',1);g.screen='playing';g.inputGuard=.2
  }
- draw(ctx){lobby(ctx,this.cursor)}
+ draw(ctx){lobby(ctx,this.cursor);if(time.now<this.blocked){pill(ctx,490,924,940,93,28,ink);text(ctx,'Join before the host starts to play your next shift.',960,971,32,milk)}}
  sendStateSnapshot(){}
  feed(t,n){if(!t)return null;let p=t.team,l=this.last[n];let d={stickX:p.x,stickY:p.y,grabHeld:p.grip,actionPressed:!!l&&l.a!==p.acts,cheerPressed:!!l&&l.c!==p.cheers};this.last[n]={a:p.acts,c:p.cheers};return d}
  before(i,g){if(this.role==='local'||g.screen==='online_lobby')return
@@ -28,8 +30,16 @@ export class Link {
  const c=p.side===1?i.p1:i.p2;p.x=c.rawX;p.y=c.rawY;p.grip=c.primary.pressed;if(c.secondary.justPressed)p.acts++;if(c.taunt.justPressed)p.cheers++;
  g.elapsed+=dt;g.beltScroll=(g.beltScroll+dt*48)%56;const s=h.team;
  if(s.stamp!==this.recent&&s.size){this.recent=s.stamp;let json='';for(let j=0;j<s.size;j++)json+=String.fromCharCode(s.board[j]);try{this.state=JSON.parse(json)}catch{}}
- if(this.state){const snap=this.state;g.applyNetSnapshot(snap);g.rightHand.grabLerp=snap.hands[1].grabLerp;g.rightHand.x=snap.hands[1].x;g.rightHand.y=snap.hands[1].y;g.ordersCompletedCount=snap.ordersCompletedCount;g.syncStreak=snap.syncStreak;g.oilPos=snap.oilPos;g.overlayAnim=1;g.chefLookX=(g.leftHand.x+g.rightHand.x)*.5;g.chefLookY=(g.leftHand.y+g.rightHand.y)*.5}return true}
- broadcast(g,dt,paused){if(us.team.side!==3||(!partner(us,1)&&!partner(us,2)))return;this.clock-=dt;if(this.clock>0)return;this.clock=1/25;let d=g.exportNetSnapshot();d.ordersCompletedCount=g.ordersCompletedCount;d.syncStreak=g.syncStreak;d.oilPos=g.oilPos;d.paused=paused;let str=JSON.stringify(d,(k,v)=>typeof v==='number'?Math.round(v*100)/100:v);let s=us.team;if(str.length>s.board.length)return;for(let j=0;j<str.length;j++)s.board[j]=str.charCodeAt(j);s.size=str.length;s.stamp++}
+ if(this.state){const snap=this.state;
+ if(snap.runMode==='career'&&snap.screen==='playing')this.played=snap.level
+ if(snap.screen==='level_complete'&&snap.runMode==='career'&&this.played===snap.level){
+  this.played=0
+  g.levelPassed=!!snap.passed;g.levelStarsEarned=snap.earned||0
+  g.career=recordLevelResult(loadCareerProgress(),snap.level,g.levelStarsEarned,snap.score,g.levelPassed).progress
+  us.team.unlocked=g.career.highestUnlockedLevel
+ }
+ g.applyNetSnapshot(snap);g.rightHand.grabLerp=snap.hands[1].grabLerp;g.rightHand.x=snap.hands[1].x;g.rightHand.y=snap.hands[1].y;g.ordersCompletedCount=snap.ordersCompletedCount;g.syncStreak=snap.syncStreak;g.oilPos=snap.oilPos;g.overlayAnim=1;g.chefLookX=(g.leftHand.x+g.rightHand.x)*.5;g.chefLookY=(g.leftHand.y+g.rightHand.y)*.5}return true}
+ broadcast(g,dt,paused){if(us.team.side!==3)return;us.team.unlocked=g.career.highestUnlockedLevel;us.team.shift=g.screen==='online_lobby'?0:g.currentLevel.level;if(!partner(us,1)&&!partner(us,2))return;this.clock-=dt;if(this.clock>0)return;this.clock=1/25;let d=g.exportNetSnapshot();d.passed=g.levelPassed;d.earned=g.levelStarsEarned;d.ordersCompletedCount=g.ordersCompletedCount;d.syncStreak=g.syncStreak;d.oilPos=g.oilPos;d.paused=paused;let str=JSON.stringify(d,(k,v)=>typeof v==='number'?Math.round(v*100)/100:v);let s=us.team;if(str.length>s.board.length)return;for(let j=0;j<str.length;j++)s.board[j]=str.charCodeAt(j);s.size=str.length;s.stamp++}
  note(ctx){if(us.team.side===0||us.team.side>2)return;let waiting=!this.state||this.state.screen!=='playing'||this.state.paused;if(!waiting)return;receipt(ctx,this.state,us.team.side===1)}
 }
 

@@ -30,7 +30,7 @@ export function choose(g){let {input:i,audio:a}=g.services,p=i.pointer,s=i.syste
  if(b===0){g.openHomeScreen();return}if(b===1){g.cycleEquippedHat();notice(g,'hat');return}if(b===2){a.play('uiMove',1.09);g.tutorialRequested=true;return}if(b===3){g.toggleCozyAssist();notice(g,'cozy');return}
  if(tab>=0)n=tab*5+1;if(node>=0){n=(chapter-1)*5+1+node;begin=n===g.selectedLevel}if(hit(p,L.clock))begin=true}
  if(n!==g.selectedLevel){g.selectedLevel=n;g.selectedChapter=Math.ceil(n/5);g.msgFor=0;a.play('uiMove',.92+(n-1)%5*.063);lastChoice=n;lastAt=time.now}
- if(begin){if(n<=g.career.highestUnlockedLevel){g.openLevelIntro(n);return}a.play('buzz',.95);g.menuMsg='Finish shift '+(n-1)+' first';g.msgFor=g.elapsed+2.5}}
+ if(begin){if(n<=g.career.highestUnlockedLevel){g.openLevelIntro(n);return}a.play('buzz',.95);g.menuMsg='Pass shift '+g.career.highestUnlockedLevel+' to keep going';g.msgFor=g.elapsed+2.5}}
 function box(c,x,y,w,h,r=34){rect(c,x,y+14,w,h,r,'#5a221e','#421224',8);rect(c,x,y+7,w,h,r,'#dc9c61');rect(c,x,y,w,h,r,grad(c,y,h,'#fffdf0','#ffebbc'),'#fff9df',7)}
 function dash(c,x,y,w){c.save();c.strokeStyle='#b273495e';c.lineWidth=4;c.setLineDash([13,12]);c.beginPath();c.moveTo(x,y);c.lineTo(x+w,y);c.stroke();c.restore()}
 function pace(l){return l.kind==='goal'?'Serve '+l.orderGoal+' orders':'Earn $'+l.starThresholds[0]}
@@ -41,7 +41,7 @@ function card(c,g,L,p){
  const [x,y,w,h]=L.slip,l=getLevelConfig(g.selectedLevel),s=g.career.stats[l.level],cx=x+w/2,tall=L.tall,a=L.clock
  rect(c,x,y+12,w,h,27,deep+'a9');rect(c,x,y,w,h,27,cream,pine,6)
  for(let j=0;j<13;j++){let z=x+(j+.5)*w/13;rect(c,z-8,y+12,16,14,7,'#805039')}
- const tag='SHIFT   '+String(l.level).padStart(2,'0'),best=s?.bestScore?'Best  $'+s.bestScore:'Not played'
+ const tag='SHIFT   '+String(l.level).padStart(2,'0'),best=l.level>g.career.highestUnlockedLevel?'Pass shift '+(l.level-1)+' first':s?.bestScore?'Best  $'+s.bestScore:'Not played'
  if(tall){
   title(c,tag+'    /    '+best,cx,y+h*.148,38,w*.86,chili);title(c,l.title,cx,y+h*.313,65,w*.88,pine)
   title(c,pace(l)+'    /    '+timer(l),cx,y+h*.47,41,w*.85,teal);dash(c,x+32,y+h*.57,w-64);targets(c,l,s,x+23,y+h*.772,w*.47,39)
@@ -66,11 +66,13 @@ export function career(g,c){
   let n=(ch.chapter-1)*5+1+j,s=g.career.stats[n],sel=n===g.selectedLevel,b=Math.min(tall?70:91,r*.84),v=y+r*.76-(hot===j?6:0)
   if(sel||hot===j){c.strokeStyle=sel?lemon:cream;c.lineWidth=6;c.beginPath();c.ellipse(x,y-8,r*1.14,r*.92,0,0,Math.PI*2);c.stroke()}
   rect(c,x-b*.96,v-b*.38,b*1.92,b*.79,b*.34,sel?lemon:pine,sel?pine:cream,4);title(c,n,x-b*.534,v,b*.616,b*.61,sel?pine:cream)
-  for(let i=0;i<3;i++)star(c,x+b*(.021+i*.328),v,b*.166,s?.stars>i)
+  if(n>g.career.highestUnlockedLevel){
+   const ink=sel?pine:cream;c.save();c.translate(x+b*.327,v);c.scale(b/80,b/80);c.strokeStyle=ink;c.lineWidth=5;c.beginPath();c.arc(0,-4,10,Math.PI,Math.PI*2);c.stroke();rect(c,-15,-5,30,22,5,ink);rect(c,-2,1,4,10,2,sel?lemon:pine);c.restore()
+  }else for(let i=0;i<3;i++)star(c,x+b*(.021+i*.328),v,b*.166,s?.stars>i)
   if(s?.stars===4)star(c,x+r*.77,y-r*.72,b*.29)
  })
  c.fillStyle=grad(c,bar-54,60,'#08272c00',pine);c.fillRect(0,bar-54,area,61);rect(c,0,bar+6,tall?w:area,h-bar,0,pine)
- L.tabs.forEach((r,i)=>{let [x,y,a,b]=r,on=ch.chapter===i+1;keycap(c,r,hit(p,r),on?lemon:cream);title(c,tall?'CH. '+(i+1):CHEF_CHAPTERS[i].name,x+a/2,y+b*.365,tall?35:31,a-22,pine);title(c,(tall?'':'SHIFTS  ')+(5*i+1)+' - '+(5*i+5),x+a/2,y+b*.711,tall?28:21,a-17,on?pine:chili)})
+ L.tabs.forEach((r,i)=>{let [x,y,a,b]=r,on=ch.chapter===i+1;keycap(c,r,hit(p,r),on?lemon:cream);title(c,tall?'CH. '+(i+1):CHEF_CHAPTERS[i].name,x+a/2,y+b*.365,tall?35:31,a-22,pine);title(c,(tall?'':i*5>=g.career.highestUnlockedLevel?'LOCKED  ':'SHIFTS  ')+(5*i+1)+' - '+(5*i+5),x+a/2,y+b*.711,tall?28:21,a-17,on?pine:chili)})
  card(c,g,L,p);if(!tall)title(c,pointer.touch?'TAP A PLATE TO PICK YOUR SHIFT':'LEFT / RIGHT    Shift          UP / DOWN    Chapter          ESC    Home',area*.5,1044,27,area*.9,cream);message(g,c,w*.5,header+18,850);c.restore()
 }
 

@@ -359,6 +359,8 @@ class ClumsyChef {
     this.services.audio.play("uiMove", 0.95);
   }
   openLevelIntro(levelNum) {
+    levelNum = Math.min(levelNum,this.career.highestUnlockedLevel);
+    this.runMode = "career";
     this.services.audio.stopAllLoops();
     this.selectedLevel = Math.max(1, Math.min(CHEF_LEVELS.length, levelNum));
     this.currentLevel = getLevelConfig(this.selectedLevel);
@@ -371,6 +373,7 @@ class ClumsyChef {
     this.services.audio.play("uiConfirm", 1.05);
   }
   startLevel(levelNum) {
+    if (levelNum>this.career.highestUnlockedLevel) { this.openCareerMap(); return; }
     this.services.audio.stopAllLoops();
     this.runMode = "career";
     this.runShift = 1;
@@ -1021,6 +1024,7 @@ class ClumsyChef {
         return;
       }
       if (picked===3) {
+        this.selectedLevel=suggest(this.career);
         if (this.net.role === "local") {
           this.net.startHost("host-p1");
           this.services.input.setOnlineRole("host-p1");

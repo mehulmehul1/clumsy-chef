@@ -1,3 +1,4 @@
+import {firstOpen} from './bistro/games/ClumsyChefLevels.js'
 import {showcase} from './showcase.js'
 import {homeLayout} from "./diner.js"
 import {ClumsyChef} from './bistro/games/ClumsyChef.js'
@@ -48,7 +49,7 @@ function updateGame(g,m,dt){const {input:i,audio:a,juice:j}=m;g.net.before(i,g);
  let tick=j.step(dt);if(tick>0)g.update(tick)
 }
 export function step(dt){if(!me)return;if(!instance){let t,b;for(let o of having('team','player'))if(o.player===me)t=o;for(let o of having('account'))b=o;if(!t||!b)return;setup(t,b)}
- const g=instance,m=machine;dt=Math.min(.05,dt);let screen=g.screen,n=g.dishesServed;updateGame(g,m,dt);m.input.setTouchMenusActive(m.state!=='game'||g.screen!=='playing');g.net.broadcast(g,dt,m.state!=='game');scene.mobile=m.input.touch.touchDetected;
+ const g=instance,m=machine;dt=Math.min(.05,dt);let screen=g.screen,n=g.dishesServed;if(full(g))g.career.highestUnlockedLevel=firstOpen(g.career.stats);updateGame(g,m,dt);m.input.setTouchMenusActive(m.state!=='game'||g.screen!=='playing');g.net.broadcast(g,dt,m.state!=='game');scene.mobile=m.input.touch.touchDetected;
  if(screen==='playing'&&g.screen==='level_complete')page.moment('Dinner rush · '+g.score+' points',10,6);else if(n===0&&g.dishesServed>0)page.moment('First order up!',10,4)
  let home=full(g)&&m.state==="game";for(let t of having('view')){if(showcase(t,g,home?g.screen:''))continue;t.at.space=1;t.at.x=0;t.camera=2*Math.atan(Math.tan(29*Math.PI/360)*(home?1:Math.max(1,16*canvas.height/(9*canvas.width))));t.rotation.x=-Math.atan2(20.847,6.374);t.at.y=20.847*scene.zoom;t.at.z=.15+6.374*scene.zoom}
 }
